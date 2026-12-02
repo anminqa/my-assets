@@ -169,7 +169,7 @@ footer p{margin:0 0 8px;max-width:80ch}
     <div class="hd" style="margin-bottom:10px"><b id="formTitle">자산 추가</b></div>
     <div class="chips" id="catSeg" role="group" aria-label="종류"></div>
     <div class="fields">
-      <label id="fCodeL">종목코드 / 티커<input id="fCode" list="codes" placeholder="예: 005930"></label>
+      <label id="fCodeL">종목 이름 또는 코드<input id="fCode" list="codes" placeholder="예: 삼성전자, 005930"></label>
       <datalist id="codes"></datalist>
       <label id="fNameL" class="hide">이름<input id="fName" placeholder="예: 청년도약계좌"></label>
       <label id="fQtyL">수량<input id="fQty" class="r" inputmode="decimal" placeholder="0"></label>
@@ -219,7 +219,7 @@ footer p{margin:0 0 8px;max-width:80ch}
 <footer><div class="wrap">
   <p><b>저장</b> · 입력한 자산과 월급 플랜은 <b>이 브라우저에만</b> 저장되고 어디에도 전송되지 않습니다. 다른 기기에서 보려면 백업 파일로 옮기세요.</p>
   <div class="bk"><button class="btn ghost" id="exp" type="button">백업 내보내기</button><label class="btn ghost">백업 가져오기<input type="file" id="imp" accept="application/json,.json" class="hide"></label></div>
-  <p><b>시세</b> · 국내주식 네이버 증권, 해외주식·환율 야후 파이낸스, 코인 업비트 원화 시세를 약 1시간마다 받아옵니다. 실시간이 아니며, 목록에 없는 종목은 현재가를 직접 넣을 수 있습니다.</p>
+  <p><b>시세</b> · 네이버 증권 순위(국내주식 코스피 300·코스닥 200, 국내 ETF 순자산 300, 미국주식 나스닥 300·뉴욕 300, 미국 ETF 300, 업비트 코인 300)와 야후 파이낸스 환율을 약 1시간마다 받아옵니다. 실시간이 아니며, 순위 밖 종목은 현재가를 직접 넣거나 Claude에게 추가를 부탁하세요.</p>
   <p><b>월급 가이드</b> · 50/30/20(필수 지출 50%, 생활비 30%, 저축·투자 20%)은 흔히 쓰는 참고 기준일 뿐 정답은 아닙니다.</p>
 </div></footer>
 <div id="toast" role="status"><span id="toastMsg"></span><button type="button" id="undo">되돌리기</button></div>
@@ -231,9 +231,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const num = v => { const x = parseFloat(String(v ?? '').replace(/[,\s원$]/g, '')); return isFinite(x) ? x : 0; };
 const has = v => String(v ?? '').trim() !== '';
 const CATS = [
-  {k:'kr',   n:'국내주식', c:'#6a3fd1', mk:true,  ph:'예: 005930', unit:'주', risk:true},
-  {k:'us',   n:'해외주식', c:'#0098a8', mk:true,  ph:'예: VOO', unit:'주', risk:true},
-  {k:'coin', n:'코인',     c:'#f0a400', mk:true,  ph:'예: BTC', unit:'개', risk:true},
+  {k:'kr',   n:'국내주식', c:'#6a3fd1', mk:true,  ph:'예: 삼성전자, 005930', unit:'주', risk:true},
+  {k:'us',   n:'해외주식', c:'#0098a8', mk:true,  ph:'예: 애플, VOO', unit:'주', risk:true},
+  {k:'coin', n:'코인',     c:'#f0a400', mk:true,  ph:'예: 비트코인, BTC', unit:'개', risk:true},
   {k:'dep',  n:'예·적금',  c:'#3c8d2f', mk:false},
   {k:'cash', n:'현금',     c:'#8a8f98', mk:false},
 ];
@@ -264,6 +264,7 @@ const cls = v => v > 0 ? 'up' : v < 0 ? 'down' : '';
 const pct = v => v == null || !isFinite(v) ? '—' : sgn(v) + v.toFixed(2) + '%';
 const big = w => { if (!isFinite(w)) return '—'; const m = Math.round(w / 10000), e = Math.floor(Math.abs(m) / 10000), r = Math.abs(m) % 10000; return (w < 0 ? '-' : '') + (e ? fmt(e) + '억' + (r ? ' ' + fmt(r) + '만' : '') : fmt(r) + '만') + '원'; };
 const normCode = (cat, s) => { s = String(s || '').trim(); return cat === 'kr' ? s : s.toUpperCase(); };
+const resolveCode = (cat, s) => { const c = normCode(cat, s), m = P[cat] || {}; if (!c || m[c]) return c; const low = String(s).trim().toLowerCase().replace(/\s+/g, ''); const hit = Object.entries(m).find(([, v]) => String(v.name || '').toLowerCase().replace(/\s+/g, '') === low); return hit ? hit[0] : c; };
 const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
 let P = {kr:{}, us:{}, coin:{}, usdkrw:null, updated:null};
@@ -392,10 +393,10 @@ function setFormCat(k) {
 function codeHint() {
   const c = C[formCat];
   if (!c.mk) { $('fMpL').classList.add('hide'); $('fHint').textContent = '예·적금과 현금은 시세가 없어서 지금 금액을 직접 적어요. 비워 두면 넣은 금액과 같다고 봅니다.'; return; }
-  const code = normCode(formCat, $('fCode').value), q = P[formCat][code];
+  const code = resolveCode(formCat, $('fCode').value), q = P[formCat][code];
   $('fMpL').classList.toggle('hide', !!q || !code);
-  $('fHint').textContent = !code ? `목록에서 고르거나 ${c.ph.replace('예: ', '')}처럼 입력하세요. 넣은 금액은 실제로 쓴 원화 금액이에요${formCat === 'us' ? '(환율 변동까지 수익률에 반영)' : ''}.`
-    : q ? `${q.name} · 현재가 ${priceTxt({cur:q.cur, raw:q.price})}`
+  $('fHint').textContent = !code ? `이름이나 코드 일부를 입력하면 목록이 뜹니다(${c.ph.replace('예: ', '')}). 넣은 금액은 실제로 쓴 원화 금액이에요${formCat === 'us' ? '(환율 변동까지 수익률에 반영)' : ''}.`
+    : q ? `${q.name} (${code}) · 현재가 ${priceTxt({cur:q.cur, raw:q.price})}`
     : '자동 시세 목록에 없는 종목이에요. 현재가를 직접 넣으면 계산되고, Claude에게 종목 추가를 부탁하면 자동으로 바뀝니다.';
 }
 function openForm(title) {
@@ -411,7 +412,7 @@ $('openForm').addEventListener('click', () => { editId = null; openForm(); (C[fo
 $('form').addEventListener('submit', e => {
   e.preventDefault();
   const c = C[formCat];
-  const h = {id:editId || uid(), cat:formCat, code:c.mk ? normCode(formCat, $('fCode').value) : '', name:c.mk ? '' : $('fName').value.trim(),
+  const h = {id:editId || uid(), cat:formCat, code:c.mk ? resolveCode(formCat, $('fCode').value) : '', name:c.mk ? '' : $('fName').value.trim(),
     qty:c.mk ? String(num($('fQty').value)) : '', cost:String(num($('fCost').value)), cur:!c.mk && has($('fCur').value) ? String(num($('fCur').value)) : '', mp:c.mk && has($('fMp').value) ? String(num($('fMp').value)) : ''};
   if (c.mk && !h.code) { $('fHint').textContent = '종목코드나 티커를 넣어 주세요.'; $('fCode').focus(); return; }
   if (c.mk && !num(h.qty)) { $('fHint').textContent = '수량을 넣어 주세요.'; $('fQty').focus(); return; }
