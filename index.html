@@ -12,7 +12,7 @@
    IDEA: 지하철 노선도. 다섯 자산 종류가 각자 노선색을 갖고, 월급도 같은 색으로 흘러간다.
    PICTURE: 비중 도넛(종류별) + 종목 비중 순위 막대, 월급이 어디로 가는지 한 줄 막대.
    COLOUR and TYPE: 흰 바탕/검정, 노선색 5개, 상승 #e0241b 하락 #1f5fe0. Figtree + Noto Sans KR.
-   LAYOUT: 요약 → 보유 자산 → 내 비중 → 월급 플랜 → 백업. */
+   LAYOUT: 요약 → 보유 자산(종류별/계좌별) → 계좌별 정리 → 내 비중 → 월급 플랜 → 백업. */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#68707a,#949daa);--line:light-dark(#e7eaee,#232a33);--soft:light-dark(#f5f7f9,#151a21);--up:light-dark(#e0241b,#ff5a4f);--down:light-dark(#1f5fe0,#6b97ff);--fix:light-dark(#3b4250,#aab3c0);--var:light-dark(#b9c0ca,#5b6573)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -78,6 +78,18 @@ header{padding:28px 0 0}
 .tag{font-size:11px;padding:0 5px;border:1px solid var(--line);border-radius:4px;color:var(--mute);margin-left:4px;vertical-align:1px}
 .fixp{border:0;background:none;padding:0;color:var(--up);font-size:13px;text-decoration:underline;min-height:0}
 .empty{padding:36px 0;text-align:center;color:var(--mute)}
+.acc{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr) 120px;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.acc>div{display:grid;gap:2px}
+.acc .t{font-weight:800;overflow-wrap:anywhere}
+.acc .tip{font-size:13px;color:var(--mute);white-space:normal}
+.acc .acts{display:flex;justify-content:flex-end;gap:2px}
+.stack{display:flex;height:12px;border-radius:4px;overflow:hidden;background:var(--soft)}
+.stack i{display:block;height:100%;background:var(--c)}
+.accadd{display:grid;grid-template-columns:200px minmax(0,260px) auto;gap:10px;align-items:end;margin-top:16px}
+.accadd .btn{justify-self:start}
+.accadd label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.atag{font-size:12px;font-weight:600;padding:1px 7px;border-radius:10px;background:var(--soft);color:var(--ink);margin-left:6px;white-space:nowrap;vertical-align:1px}
+.atag.tax{background:light-dark(#e6f4ea,#173222);color:light-dark(#1f6b33,#8fd6a3)}
 
 .soft{background:var(--soft)}
 .card{background:var(--bg);border-radius:14px;padding:20px}
@@ -143,6 +155,9 @@ footer p{margin:0 0 8px;max-width:80ch}
   .item{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"a d" "b c" "e e";row-gap:4px}
   .item .c1{grid-area:a}.item .c2{grid-area:c;text-align:right}.item .c3{grid-area:b;text-align:left}.item .c4{grid-area:d}.item .acts{grid-area:e;margin-top:-4px}
   .item .c3 .n{font-weight:400;font-size:14px}
+  .acc{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"a c" "b d" "e e";row-gap:6px}
+  .acc .a1{grid-area:a}.acc .a2{grid-area:b}.acc .a3{grid-area:c;text-align:right}.acc .a4{grid-area:d;text-align:right}.acc .acts{grid-area:e;margin-top:-6px}
+  .accadd{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:520px){.donut{grid-template-columns:minmax(0,1fr);justify-items:center}.dleg{width:100%}.card{padding:16px}}
 @media(prefers-reduced-motion:no-preference){.flow i,.rank .bar i{transition:width .4s ease,flex-grow .4s ease}}
@@ -164,11 +179,14 @@ footer p{margin:0 0 8px;max-width:80ch}
 </div></header>
 
 <section><div class="wrap">
-  <div class="hd"><h2>보유 자산</h2><button class="btn" id="openForm" type="button">+ 자산 추가</button></div>
+  <div class="hd"><h2>보유 자산</h2><span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="chips" id="viewSeg" role="group" aria-label="묶어 보기" style="margin:0"><button type="button" data-v="cat" aria-pressed="true">종류별</button><button type="button" data-v="acc" aria-pressed="false">계좌별</button></span><button class="btn" id="openForm" type="button">+ 자산 추가</button></span></div>
   <form class="form" id="form" autocomplete="off">
     <div class="hd" style="margin-bottom:10px"><b id="formTitle">자산 추가</b></div>
     <div class="chips" id="catSeg" role="group" aria-label="종류"></div>
     <div class="fields">
+      <label>계좌<select id="fAcc"></select></label>
+      <label id="fNewTypeL" class="hide">새 계좌 종류<select id="fNewType"></select></label>
+      <label id="fNewNameL" class="hide">새 계좌 이름<input id="fNewName" placeholder="예: 키움 ISA"></label>
       <label id="fCodeL">종목 이름 또는 코드<input id="fCode" list="codes" placeholder="예: 삼성전자, 005930"></label>
       <datalist id="codes"></datalist>
       <label id="fNameL" class="hide">이름<input id="fName" placeholder="예: 청년도약계좌"></label>
@@ -185,6 +203,17 @@ footer p{margin:0 0 8px;max-width:80ch}
   <div class="list">
     <div class="colh"><span>종목</span><span class="r">현재가 · 오늘</span><span class="r">평가금액 · 원금</span><span class="r">수익률 · 수익</span><span></span></div>
     <div id="rows"></div>
+  </div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+  <h2 style="margin-bottom:6px">계좌별 정리</h2>
+  <p class="lead" style="margin:0 0 14px">ISA·연금저축·IRP 같은 절세 계좌와 일반 계좌에 각각 얼마가 들어 있는지 봅니다. 막대는 계좌 안의 자산 종류 비율입니다.</p>
+  <div class="list" id="accs"></div>
+  <div class="accadd">
+    <label>계좌 종류<select id="aType"></select></label>
+    <label>이름<input id="aName" placeholder="예: 미래에셋 연금저축"></label>
+    <button class="btn ghost" type="button" id="aAdd">+ 계좌 추가</button>
   </div>
 </div></section>
 
@@ -245,13 +274,29 @@ const GROUPS = [
   {k:'var', n:'생활비', c:'var(--var)', guide:30, gn:'생활비', tip:'식비, 쇼핑, 여가처럼 달마다 달라지는 돈'},
   {k:'save', n:'저축·투자', c:'#0098a8', guide:20, gn:'저축·투자', tip:'적금, 주식 적립, 비상금'},
 ];
+/* 계좌 종류. tax = 절세 계좌. 세제 내용은 2026년 일반 기준 요약 (가입 시 공식 안내 확인) */
+const ATYPES = [
+  {k:'gen',   n:'일반 계좌',     tip:'세금 혜택 없는 증권 위탁계좌'},
+  {k:'isa',   n:'ISA',           tax:true, tip:'순이익 200만원(일반형)까지 비과세, 넘는 부분 9.9% 분리과세'},
+  {k:'pen',   n:'연금저축',      tax:true, tip:'연 600만원까지 세액공제(13.2~16.5%)'},
+  {k:'irp',   n:'IRP',           tax:true, tip:'연금저축과 합쳐 연 900만원까지 세액공제 · 위험자산 70% 한도'},
+  {k:'dc',    n:'퇴직연금 DC',   tax:true, tip:'회사 퇴직연금을 내가 운용 · 위험자산 70% 한도'},
+  {k:'cma',   n:'CMA·파킹',      tip:'증권사·은행 수시입출금'},
+  {k:'bank',  n:'은행',          tip:'예금·적금·입출금 통장'},
+  {k:'house', n:'주택청약',      tax:true, tip:'주택 마련용, 조건 충족 시 소득공제'},
+  {k:'xchg',  n:'코인 거래소',   tip:'업비트·빗썸 등'},
+  {k:'etc',   n:'기타',          tip:''},
+];
+const AT = Object.fromEntries(ATYPES.map(a => [a.k, a]));
 const LS = 'myAssets.v1';
+const SAMPLE_ACC = [{id:'a1', name:'일반 계좌', type:'gen'}, {id:'a2', name:'ISA', type:'isa'}, {id:'a3', name:'연금저축펀드', type:'pen'}, {id:'a4', name:'업비트', type:'xchg'}, {id:'a5', name:'은행', type:'bank'}];
 const SAMPLE = [
-  {cat:'kr', code:'005930', qty:'20', avg:'170000'},
-  {cat:'us', code:'VOO', qty:'6', avg:'530', fx:'1320'},
-  {cat:'coin', code:'BTC', qty:'0.02', avg:'130000000'},
-  {cat:'dep', name:'적금', cost:'6000000', cur:'6150000'},
-  {cat:'cash', name:'파킹통장', cost:'2000000', cur:''},
+  {acc:'a1', cat:'kr', code:'005930', qty:'20', avg:'170000'},
+  {acc:'a2', cat:'us', code:'VOO', qty:'6', avg:'530', fx:'1320'},
+  {acc:'a3', cat:'kr', code:'360750', qty:'150', avg:'19000'},
+  {acc:'a4', cat:'coin', code:'BTC', qty:'0.02', avg:'130000000'},
+  {acc:'a5', cat:'dep', name:'적금', cost:'6000000', cur:'6150000'},
+  {acc:'a5', cat:'cash', name:'파킹통장', cost:'2000000', cur:''},
 ];
 const PLAN0 = [
   {g:'fix', name:'월세·관리비'}, {g:'fix', name:'통신비'}, {g:'fix', name:'보험'}, {g:'fix', name:'교통비'},
@@ -270,8 +315,9 @@ const resolveCode = (cat, s) => { const c = normCode(cat, s), m = P[cat] || {}; 
 const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
 let P = {kr:{}, us:{}, coin:{}, usdkrw:null, updated:null};
-let st = {items:[], plan:{salary:'', rows:[]}};
-let isSample = false, editId = null, formCat = 'kr', lastDel = null;
+let st = {items:[], accounts:[], plan:{salary:'', rows:[]}};
+let isSample = false, editId = null, formCat = 'kr', lastDel = null, viewBy = 'cat', lastAcc = null;
+const accOf = h => st.accounts.find(a => a.id === h.acc) || st.accounts[0];
 
 /* 시세 */
 function quote(h) {
@@ -334,15 +380,19 @@ function renderSummary() {
 function renderRows() {
   if (!st.items.length) { $('rows').innerHTML = '<div class="empty">아직 입력한 자산이 없어요. 위의 "+ 자산 추가"로 시작하세요.</div>'; return; }
   let html = '';
-  for (const c of CATS) {
-    const list = st.items.filter(h => h.cat === c.k); if (!list.length) continue;
+  const groups = viewBy === 'acc'
+    ? st.accounts.map(a => ({head:`<span class="nm">${esc(a.name)}${a.name === AT[a.type].n ? '' : `<span class="atag${AT[a.type].tax ? ' tax' : ''}">${esc(AT[a.type].n)}</span>`}`, color:'var(--ink)', list:st.items.filter(h => accOf(h) === a)}))
+    : CATS.map(c => ({head:`<span class="nm"><span class="dot"></span>${esc(c.n)}`, color:c.c, list:st.items.filter(h => h.cat === c.k)}));
+  for (const gr of groups) {
+    const list = gr.list; if (!list.length) continue;
     const ct = totals(list);
-    html += `<div class="grp" style="--c:${c.c}"><span class="nm"><span class="dot"></span>${esc(c.n)} <span class="s">${list.length}개</span></span>
+    html += `<div class="grp" style="--c:${gr.color}">${gr.head} <span class="s">${list.length}개</span></span>
       <span class="sum"><span class="n">${esc(won(ct.val))}</span><span class="n ${cls(ct.gain)}">${esc(pct(ct.rate))}</span></span></div>`;
     for (const h of list) {
-      const q = c.mk ? quote(h) : null, v = valueOf(h), cost = costOf(h);
+      const c = C[h.cat], q = c.mk ? quote(h) : null, v = valueOf(h), cost = costOf(h);
       const g = v == null || cost == null ? null : v - cost, r = g == null || !cost ? null : g / cost * 100;
-      const sub = c.mk ? `${esc(normCode(h.cat, h.code))} · ${esc(num(h.qty).toLocaleString('ko-KR', {maximumFractionDigits:8}))}${c.unit}${has(h.avg) ? ' · 평단 ' + esc(avgTxt(h)) : ''}` : '금액 직접 입력';
+      const where = viewBy === 'acc' ? `<span style="color:${c.c}">●</span> ${esc(c.n)} · ` : (st.accounts.length > 1 ? `${esc(accOf(h).name)} · ` : '');
+      const sub = where + (c.mk ? `${esc(normCode(h.cat, h.code))} · ${esc(num(h.qty).toLocaleString('ko-KR', {maximumFractionDigits:8}))}${c.unit}${has(h.avg) ? ' · 평단 ' + esc(avgTxt(h)) : ''}` : '금액 직접 입력');
       const price = !c.mk ? '<span class="s">시세 없는 자산</span>'
         : q.src === 'none' ? (pricesLoaded ? '<span class="s">자동 시세 없음</span><button type="button" class="fixp" data-edit>현재가 넣기</button>' : '<span class="s">불러오는 중</span>')
         : `<span class="n">${esc(priceTxt(q))}${q.src === 'manual' ? '<span class="tag">직접</span>' : q.stale ? '<span class="tag">지연</span>' : ''}</span><span class="s ${cls(q.change)}">${q.change != null ? '오늘 ' + esc(pct(q.change)) : ''}</span>`;
@@ -356,6 +406,55 @@ function renderRows() {
   }
   $('rows').innerHTML = html;
 }
+
+/* 계좌별 정리 */
+function renderAccounts() {
+  const t = totals(st.items);
+  $('accs').innerHTML = st.accounts.map(a => {
+    const list = st.items.filter(h => accOf(h) === a), ct = totals(list), ty = AT[a.type];
+    const per = CATS.map(c => ({c, v:list.filter(h => h.cat === c.k).reduce((s, h) => s + (valueOf(h) ?? (costOf(h) || 0)), 0)})).filter(x => x.v > 0);
+    const risk = per.filter(x => x.c.risk).reduce((s, x) => s + x.v, 0), rp = ct.val ? risk / ct.val * 100 : 0;
+    const note = (a.type === 'irp' || a.type === 'dc') && rp > 70 ? `<span class="tip warn">주식·코인 ${rp.toFixed(0)}% · 위험자산 한도 70% 초과 (안전자산으로 분류되는 ETF는 반영하지 못함)</span>` : `<span class="tip">${esc(ty.tip)}</span>`;
+    const share = t.val ? ct.val / t.val * 100 : 0;
+    return `<div class="acc" data-acc="${esc(a.id)}">
+      <div class="a1"><span><span class="t">${esc(a.name)}</span>${a.name === ty.n ? '' : `<span class="atag${ty.tax ? ' tax' : ''}">${esc(ty.n)}</span>`}</span>${note}</div>
+      <div class="a2"><div class="stack" title="${esc(per.map(x => x.c.n + ' ' + (x.v / ct.val * 100).toFixed(0) + '%').join(', '))}">${per.map(x => `<i style="--c:${x.c.c};width:${(x.v / ct.val * 100).toFixed(2)}%"></i>`).join('')}</div>
+        <span class="s">${list.length ? `${list.length}개 · 전체의 ${share.toFixed(1)}%` : '비어 있음'}${per.length ? ' · ' + esc(per.map(x => x.c.n + ' ' + (x.v / ct.val * 100).toFixed(0) + '%').join(', ')) : ''}</span></div>
+      <div class="a3 r"><span class="n">${esc(won(ct.val))}</span><span class="s">원금 ${esc(won(ct.cost))}</span></div>
+      <div class="a4 r"><span class="n ${cls(ct.gain)}">${ct.cost ? esc(pct(ct.rate)) : '—'}</span><span class="s ${cls(ct.gain)}">${ct.cost ? esc(sgn(ct.gain) + won(ct.gain)) : ''}</span></div>
+      <div class="acts"><button type="button" class="ic" data-ren>이름</button><button type="button" class="ic" data-adel aria-label="${esc(a.name)} 계좌 삭제">삭제</button></div></div>`;
+  }).join('');
+  const tax = st.items.filter(h => AT[accOf(h).type].tax), tv = totals(tax).val;
+  if (st.accounts.length > 1 && t.val) $('accs').insertAdjacentHTML('beforeend', `<p class="s" style="white-space:normal;margin:10px 0 0">절세 계좌(ISA·연금·IRP 등)에 <b class="n" style="color:var(--ink)">${esc(won(tv))}</b>, 전체의 ${(tv / t.val * 100).toFixed(1)}%가 들어 있어요.</p>`);
+}
+function fillAccSelect() {
+  const cur = $('fAcc').value;
+  $('fAcc').innerHTML = st.accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)} (${esc(AT[a.type].n)})</option>`).join('') + '<option value="__new">+ 새 계좌 만들기</option>';
+  const ok = id => st.accounts.some(a => a.id === id);
+  const want = editId && ok(cur) ? cur : ok(lastAcc) ? lastAcc : ok(cur) ? cur : st.accounts[0].id;
+  $('fAcc').value = want; accSelChanged();
+}
+function accSelChanged() { const nw = $('fAcc').value === '__new'; $('fNewTypeL').classList.toggle('hide', !nw); $('fNewNameL').classList.toggle('hide', !nw); }
+const typeOpts = ATYPES.map(a => `<option value="${a.k}">${esc(a.n)}</option>`).join('');
+$('fNewType').innerHTML = typeOpts; $('aType').innerHTML = typeOpts;
+$('fAcc').addEventListener('change', () => { accSelChanged(); if ($('fAcc').value === '__new') $('fNewName').focus(); });
+$('viewSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; viewBy = b.dataset.v; $('viewSeg').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderRows(); });
+function addAccount(type, name) { const a = {id:uid(), type, name:name.trim().slice(0, 40) || AT[type].n}; st.accounts.push(a); return a; }
+$('aAdd').addEventListener('click', () => { addAccount($('aType').value, $('aName').value); $('aName').value = ''; save(); renderAssets(); });
+$('accs').addEventListener('click', e => {
+  const row = e.target.closest('.acc'); if (!row) return;
+  const a = st.accounts.find(x => x.id === row.dataset.acc); if (!a) return;
+  if (e.target.closest('[data-ren]')) {
+    const n = prompt('계좌 이름', a.name); if (n == null || !n.trim()) return;
+    a.name = n.trim().slice(0, 40); save(); renderAssets();
+  } else if (e.target.closest('[data-adel]')) {
+    if (st.accounts.length === 1) { alert('계좌가 하나는 있어야 해요. 이름을 바꿔 쓰세요.'); return; }
+    const n = st.items.filter(h => accOf(h) === a).length, to = st.accounts.find(x => x !== a);
+    if (!confirm(n ? `'${a.name}' 계좌를 지울까요? 안에 있는 자산 ${n}개는 '${to.name}'(으)로 옮겨집니다.` : `'${a.name}' 계좌를 지울까요?`)) return;
+    st.items.forEach(h => { if (accOf(h) === a) h.acc = to.id; });
+    st.accounts = st.accounts.filter(x => x !== a); save(); renderAssets();
+  }
+});
 
 /* 비중 */
 function renderMix() {
@@ -428,7 +527,7 @@ $('catSeg').innerHTML = CATS.map(c => `<button type="button" data-k="${c.k}" sty
 $('catSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setFormCat(b.dataset.k); });
 ['fCode', 'fQty', 'fAvg', 'fFx', 'fMp'].forEach(id => $(id).addEventListener('input', codeHint));
 $('fCancel').addEventListener('click', closeForm);
-$('openForm').addEventListener('click', () => { editId = null; openForm(); (C[formCat].mk ? $('fCode') : $('fName')).focus(); });
+$('openForm').addEventListener('click', () => { editId = null; fillAccSelect(); openForm(); (C[formCat].mk ? $('fCode') : $('fName')).focus(); });
 $('form').addEventListener('submit', e => {
   e.preventDefault();
   const c = C[formCat];
@@ -439,6 +538,8 @@ $('form').addEventListener('submit', e => {
   if (c.mk && !num(h.qty)) { $('fHint').textContent = '수량을 넣어 주세요.'; $('fQty').focus(); return; }
   if (c.mk && !num(h.avg)) { $('fHint').textContent = '평균단가를 넣어 주세요.'; $('fAvg').focus(); return; }
   if (!c.mk && !num(h.cost)) { $('fHint').textContent = '넣은 금액을 적어 주세요.'; $('fCost').focus(); return; }
+  h.acc = $('fAcc').value === '__new' ? addAccount($('fNewType').value, $('fNewName').value).id : $('fAcc').value;
+  lastAcc = h.acc;
   const i = st.items.findIndex(x => x.id === h.id);
   if (i >= 0) st.items[i] = h; else st.items.push(h);
   const keep = formCat; closeForm(); setFormCat(keep); save(); renderAssets();
@@ -448,7 +549,7 @@ $('rows').addEventListener('click', e => {
   const i = st.items.findIndex(x => x.id === row.dataset.id); if (i < 0) return;
   const h = st.items[i];
   if (e.target.closest('[data-edit]')) {
-    editId = h.id; setFormCat(h.cat);
+    editId = h.id; setFormCat(h.cat); fillAccSelect(); $('fAcc').value = accOf(h).id; accSelChanged();
     $('fCode').value = h.code || ''; $('fName').value = h.name || ''; $('fQty').value = h.qty || ''; $('fCost').value = h.cost || ''; $('fFx').value = h.fx || '';
     $('fAvg').value = has(h.avg) ? h.avg : (C[h.cat].mk && num(h.qty) && num(h.cost) ? String(+(num(h.cost) / num(h.qty) / (h.cat === 'us' ? (P.usdkrw || 1) : 1)).toFixed(4)) : ''); $('fCur').value = h.cur || ''; $('fMp').value = h.mp || '';
     codeHint(); openForm(`수정: ${label(h)}`); $('form').scrollIntoView({block:'center', behavior:smooth()});
@@ -519,10 +620,13 @@ function save() {
   try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) {}
 }
 function clean(d) {
-  const items = Array.isArray(d.items) ? d.items.filter(h => h && C[h.cat]).map(h => ({id:String(h.id || uid()), cat:h.cat, code:String(h.code ?? ''), name:String(h.name ?? ''), qty:String(h.qty ?? ''), avg:String(h.avg ?? ''), fx:String(h.fx ?? ''), cost:String(h.cost ?? ''), cur:String(h.cur ?? ''), mp:String(h.mp ?? '')})) : [];
+  let accounts = Array.isArray(d.accounts) ? d.accounts.filter(a => a && a.id).map(a => ({id:String(a.id), name:String(a.name || '').slice(0, 40) || '계좌', type:AT[a.type] ? a.type : 'etc'})) : [];
+  if (!accounts.length) accounts = [{id:uid(), name:'일반 계좌', type:'gen'}];
+  const accIds = new Set(accounts.map(a => a.id));
+  const items = Array.isArray(d.items) ? d.items.filter(h => h && C[h.cat]).map(h => ({id:String(h.id || uid()), acc:accIds.has(h.acc) ? h.acc : accounts[0].id, cat:h.cat, code:String(h.code ?? ''), name:String(h.name ?? ''), qty:String(h.qty ?? ''), avg:String(h.avg ?? ''), fx:String(h.fx ?? ''), cost:String(h.cost ?? ''), cur:String(h.cur ?? ''), mp:String(h.mp ?? '')})) : [];
   const p = d.plan && typeof d.plan === 'object' ? d.plan : null;
   const rows = p && Array.isArray(p.rows) ? p.rows.filter(r => r && ['fix', 'var', 'save'].includes(r.g)).map(r => ({id:String(r.id || uid()), g:r.g, name:String(r.name ?? ''), amt:String(r.amt ?? ''), to:C[r.to] ? r.to : (r.g === 'save' ? 'dep' : undefined)})) : PLAN0.map(r => ({id:uid(), amt:'', ...r}));
-  return {items, plan:{salary:p ? String(p.salary ?? '') : '', rows}};
+  return {items, accounts, plan:{salary:p ? String(p.salary ?? '') : '', rows}};
 }
 $('exp').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify({app:'my-assets', v:2, ...st}, null, 1)], {type:'application/json'});
@@ -537,16 +641,16 @@ $('imp').addEventListener('change', async e => {
     st = d; isSample = false; $('banner').classList.remove('on'); save(); renderAll();
   } catch (err) { alert('백업 파일을 읽지 못했습니다.'); }
 });
-$('clearSample').addEventListener('click', () => { st.items = []; save(); renderAssets(); editId = null; openForm(); $('fCode').focus(); });
+$('clearSample').addEventListener('click', () => { st.items = []; st.accounts = [{id:uid(), name:'일반 계좌', type:'gen'}]; save(); renderAssets(); editId = null; openForm(); $('fCode').focus(); });
 $('keepSample').addEventListener('click', () => save());
 
-function renderAssets() { renderSummary(); renderRows(); renderMix(); renderPlanSummary(); }
+function renderAssets() { renderSummary(); renderRows(); renderAccounts(); renderMix(); renderPlanSummary(); fillAccSelect(); }
 function renderAll() { renderPlan(); renderAssets(); }
 
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) {}
 if (saved) st = clean(saved);
-else { st = clean({}); st.items = SAMPLE.map(h => ({id:uid(), code:'', name:'', qty:'', avg:'', fx:'', cost:'', cur:'', mp:'', ...h})); isSample = true; $('banner').classList.add('on'); }
+else { st = clean({items:SAMPLE, accounts:SAMPLE_ACC}); isSample = true; $('banner').classList.add('on'); }
 setFormCat('kr'); renderAll(); loadPrices();
 setInterval(loadPrices, 10 * 60 * 1000);
 }
