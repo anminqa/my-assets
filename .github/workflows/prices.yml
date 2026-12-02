@@ -1,0 +1,52 @@
+# 약 1시간마다 tickers.json 종목의 시세를 받아 GitHub Pages 에 올린다.
+name: 시세 갱신
+
+on:
+  schedule:
+    - cron: "23 * * * *"   # 매시 23분 (GitHub 예약 실행은 몇 분~수십 분 늦을 수 있음)
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 시세 받기
+        run: python3 fetch_prices.py prices.json
+
+      - name: 하루 한 번 기록 남기기 (저장소 활동 유지용)
+        run: |
+          if [ "$(date -u +%H)" = "00" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+            git add prices.json
+            git diff --cached --quiet || git commit -m "시세 기록 $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push
+          fi
+
+      - name: 사이트 파일 모으기
+        run: |
+          mkdir -p _site
+          cp index.html prices.json _site/
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
