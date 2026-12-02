@@ -8,12 +8,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: 증권 앱의 보유 화면처럼 단정하게. 숫자가 먼저, 선과 장식은 최소. 상승 빨강·하락 파랑.
-   IDEA: 지하철 노선도. 다섯 자산 종류가 각자 노선색을 갖는다(점·띠로만 쓴다).
-   PICTURE: 총 평가금액·수익률 + 한 줄 구성 막대. 아래엔 2050 성장 그래프.
+/* VOICE: 증권 앱의 보유 화면 + 가계부처럼 단정하게. 숫자가 먼저. 상승 빨강·하락 파랑.
+   IDEA: 지하철 노선도. 다섯 자산 종류가 각자 노선색을 갖고, 월급도 같은 색으로 흘러간다.
+   PICTURE: 비중 도넛(종류별) + 종목 비중 순위 막대, 월급이 어디로 가는지 한 줄 막대.
    COLOUR and TYPE: 흰 바탕/검정, 노선색 5개, 상승 #e0241b 하락 #1f5fe0. Figtree + Noto Sans KR.
-   LAYOUT: 요약 → 종류별 요약 줄 → 보유 자산(종목당 두 줄) → 2050 예측 → 백업. */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#68707a,#949daa);--line:light-dark(#e7eaee,#232a33);--soft:light-dark(#f5f7f9,#151a21);--up:light-dark(#e0241b,#ff5a4f);--down:light-dark(#1f5fe0,#6b97ff)}
+   LAYOUT: 요약 → 보유 자산 → 내 비중 → 월급 플랜 → 백업. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#68707a,#949daa);--line:light-dark(#e7eaee,#232a33);--soft:light-dark(#f5f7f9,#151a21);--up:light-dark(#e0241b,#ff5a4f);--down:light-dark(#1f5fe0,#6b97ff);--fix:light-dark(#3b4250,#aab3c0);--var:light-dark(#b9c0ca,#5b6573)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Figtree","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
@@ -21,6 +21,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Figtree","Not
 section{padding:40px 0}
 h1{font-size:clamp(26px,4vw,34px);font-weight:800;margin:0;line-height:1.1}
 h2{font-size:20px;font-weight:800;margin:0}
+h3{font-size:16px;font-weight:800;margin:0 0 10px}
 .n{font-weight:700;white-space:nowrap}
 .mute{color:var(--mute)}.up{color:var(--up)}.down{color:var(--down)}
 .s{font-size:13px;color:var(--mute);white-space:nowrap}
@@ -29,26 +30,23 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 .btn{min-height:44px;padding:0 18px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;border-radius:8px}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 .btn.ghost:hover{border-color:var(--ink)}
-input{min-height:44px;font-size:16px;padding:6px 12px;border:1px solid var(--line);background:var(--bg);width:100%;border-radius:8px}
-input:focus{border-color:var(--ink);outline:none}
+.btn.sm{min-height:40px;padding:0 12px;font-size:14px}
+input,select{min-height:44px;font-size:16px;padding:6px 12px;border:1px solid var(--line);background:var(--bg);width:100%;border-radius:8px}
+input:focus,select:focus{border-color:var(--ink);outline:none}
 .r{text-align:right}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block;flex:none}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.lead{margin:-6px 0 18px;color:var(--mute);font-size:15px}
 
 header{padding:28px 0 0}
 .top{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px 16px}
 .banner{display:none;margin-top:18px;padding:12px 14px;background:var(--soft);border-radius:10px;gap:10px 14px;align-items:center;flex-wrap:wrap;font-size:15px}
 .banner.on{display:flex}.banner p{margin:0;flex:1 1 300px}
-
 .hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 32px;align-items:end;padding:28px 0 20px}
 .hero small{display:block;font-size:14px;color:var(--mute);margin-bottom:2px}
-#sVal{font-size:clamp(32px,5.5vw,48px);font-weight:800;line-height:1.1;white-space:nowrap}
+#sVal,#sRate{font-size:clamp(32px,5.5vw,48px);font-weight:800;line-height:1.1;white-space:nowrap}
 .hero .right{text-align:right}
-#sRate{font-size:clamp(32px,5.5vw,48px);font-weight:800;line-height:1.1}
-.mix{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line);gap:2px}
-.mix i{background:var(--c);display:block}
-
-.cats{border-top:1px solid var(--line);margin-top:20px}
+.cats{border-top:1px solid var(--line)}
 .catrow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .catrow .nm{display:flex;align-items:center;gap:8px;font-weight:600}
 .catrow .r .n{display:block}
@@ -78,28 +76,54 @@ header{padding:28px 0 0}
 .ic{min-width:44px;height:40px;border:0;background:transparent;color:var(--mute);border-radius:8px;font-size:14px}
 .ic:hover{background:var(--soft);color:var(--ink)}
 .tag{font-size:11px;padding:0 5px;border:1px solid var(--line);border-radius:4px;color:var(--mute);margin-left:4px;vertical-align:1px}
+.fixp{border:0;background:none;padding:0;color:var(--up);font-size:13px;text-decoration:underline;min-height:0}
 .empty{padding:36px 0;text-align:center;color:var(--mute)}
 
-.proj{background:var(--soft)}
-.kpi2{display:flex;flex-wrap:wrap;gap:6px 40px;margin:6px 0 18px}
-.kpi2 .n{font-size:clamp(26px,4vw,36px);font-weight:800;display:block}
-.chartbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:6px}
-#readout{font-size:14px;min-height:22px}
-.toggle{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
-.toggle button{min-height:40px;padding:0 14px;border:0;background:transparent;font-weight:600;font-size:14px}
-.toggle button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.fig{position:relative;min-height:320px;background:var(--bg);border-radius:12px}
-.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:10px 0 0;padding:0;list-style:none;color:var(--mute)}
-.legend li{display:flex;align-items:center;gap:6px}.legend .band{width:18px;height:10px;background:var(--ink);opacity:.15}
-.assume{margin-top:26px;background:var(--bg);border-radius:12px;padding:6px 16px}
-.arow{display:grid;grid-template-columns:minmax(0,1fr) 130px 170px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
-.arow:last-child{border-bottom:0}
-.arow.h{font-size:13px;color:var(--mute)}
-.arow .nm{display:flex;align-items:center;gap:8px;font-weight:600}
-.arow input{text-align:right}
-.common{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--mute)}
-.common label{display:grid;gap:4px;width:170px}
+.soft{background:var(--soft)}
+.card{background:var(--bg);border-radius:14px;padding:20px}
+.mixgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}
+.donut{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:center}
+.donut svg{width:200px;height:200px;display:block}
+.dleg{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.dleg li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:15px}
+.dleg .p{font-weight:800}
+.insight{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:15px}
+.split{display:flex;height:28px;border-radius:6px;overflow:hidden;margin:6px 0 6px;font-size:13px;font-weight:600;color:#fff}
+.split span{display:flex;align-items:center;padding:0 10px;white-space:nowrap;overflow:hidden}
+.rank{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.rank li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.rank .no{font-weight:800;color:var(--mute);font-size:14px}
+.rank .bar{grid-column:2 / 4;height:8px;background:var(--soft);border-radius:4px;overflow:hidden}
+.rank .bar i{display:block;height:100%;background:var(--c)}
+.rank .nm{display:flex;gap:6px;align-items:center;font-weight:600;overflow:hidden}
+.rank .nm span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.salary{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.salary label{display:grid;gap:4px;font-size:14px;color:var(--mute);width:min(280px,100%)}
+.salary input{font-size:20px;font-weight:700;min-height:52px}
+.flow{display:flex;height:40px;border-radius:8px;overflow:hidden;background:var(--line);margin:4px 0 8px}
+.flow i{display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;background:var(--c)}
+.flowleg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-bottom:22px}
+.flowleg span{display:flex;align-items:center;gap:6px}
+.plan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.pg h3{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pg h3 .dot{margin-right:6px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) 120px 36px;gap:6px;align-items:center;margin-bottom:6px}
+.prow.inv{grid-template-columns:minmax(0,1fr) 110px 36px}
+.prow .to{grid-column:1 / 3;min-height:38px;font-size:14px;padding:4px 8px}
+.prow input{min-height:40px;padding:4px 10px}
+.prow .x{width:36px;height:40px;border:0;background:transparent;color:var(--mute);font-size:18px;border-radius:6px}
+.prow .x:hover{background:var(--soft);color:var(--ink)}
+.pg .add{width:100%;margin-top:4px}
+.guide{margin-top:20px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.gd{display:grid;gap:4px}
+.gd .meter{height:8px;background:var(--soft);border-radius:4px;position:relative;margin:4px 0}
+.gd .meter i{position:absolute;left:0;top:0;bottom:0;background:var(--c);border-radius:4px}
+.gd .meter b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.gd .v{font-size:14px}
+.ok{color:#2f8a3c}.warn{color:var(--up)}
+.yr{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.yr .n{font-size:20px;display:block}
 
 footer{padding:32px 0 48px;font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 footer p{margin:0 0 8px;max-width:80ch}
@@ -108,6 +132,7 @@ footer p{margin:0 0 8px;max-width:80ch}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;display:none;gap:12px;align-items:center;z-index:5;border-radius:10px;max-width:calc(100vw - 32px)}
 #toast.on{display:flex}#toast button{min-height:40px;border:0;background:var(--bg);color:var(--ink);padding:0 14px;font-weight:600;border-radius:8px}
 
+@media(max-width:900px){.mixgrid,.plan,.guide{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:720px){
   .hero{grid-template-columns:minmax(0,1fr)}.hero .right{text-align:left}
   .catrow{grid-template-columns:minmax(0,1fr) auto;row-gap:0}
@@ -118,11 +143,9 @@ footer p{margin:0 0 8px;max-width:80ch}
   .item{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"a d" "b c" "e e";row-gap:4px}
   .item .c1{grid-area:a}.item .c2{grid-area:c;text-align:right}.item .c3{grid-area:b;text-align:left}.item .c4{grid-area:d}.item .acts{grid-area:e;margin-top:-4px}
   .item .c3 .n{font-weight:400;font-size:14px}
-  .arow{grid-template-columns:minmax(0,1fr) 76px 110px;gap:8px}
-  .arow .nm{white-space:nowrap}.arow .nm .s{display:none}
-  .arow.h span:first-child{visibility:hidden}
 }
-@media(prefers-reduced-motion:no-preference){.mix i{transition:flex-grow .5s ease}}
+@media(max-width:520px){.donut{grid-template-columns:minmax(0,1fr);justify-items:center}.dleg{width:100%}.card{padding:16px}}
+@media(prefers-reduced-motion:no-preference){.flow i,.rank .bar i{transition:width .4s ease,flex-grow .4s ease}}
 </style>
 </head>
 <body>
@@ -137,7 +160,6 @@ footer p{margin:0 0 8px;max-width:80ch}
     <div><small>총 평가금액</small><div id="sVal">—</div><div class="s" id="sCost" style="margin-top:4px"></div></div>
     <div class="right"><small>총 수익</small><div id="sRate">—</div><div class="n" id="sGain"></div></div>
   </div>
-  <div class="mix" id="mix" aria-hidden="true"></div>
   <div class="cats" id="cats"></div>
 </div></header>
 
@@ -164,31 +186,41 @@ footer p{margin:0 0 8px;max-width:80ch}
   </div>
 </div></section>
 
-<section class="proj"><div class="wrap">
-  <h2>2050년엔 얼마가 될까</h2>
-  <div class="kpi2">
-    <div><span class="s" id="eLabel">2050년 예상</span><span class="n" id="eBase">—</span></div>
-    <div><span class="s">비관 ~ 낙관</span><span class="n" id="eRange" style="font-size:clamp(18px,2.6vw,24px);padding-top:6px">—</span></div>
-  </div>
-  <div class="chartbar"><div id="readout" aria-live="polite"></div>
-    <div class="toggle" role="group" aria-label="금액 기준"><button type="button" id="mNom" aria-pressed="true">미래 금액</button><button type="button" id="mReal" aria-pressed="false">오늘 돈 가치</button></div></div>
-  <div class="fig"><svg id="chart" role="img" aria-label="종류별 예상 자산 그래프"></svg></div>
-  <ul class="legend" id="legend"></ul>
-  <div class="assume">
-    <div class="arow h"><span>예측 가정</span><span class="r">수익률 (%/년)</span><span class="r">매달 넣을 돈 (원)</span></div>
-    <div id="assume"></div>
-  </div>
-  <div class="common">
-    <label>물가상승률 (%/년)<input type="number" step="0.1" id="infl" class="r"></label>
-    <label>예측 마지막 해<input type="number" step="1" id="endY" class="r"></label>
+<section class="soft"><div class="wrap">
+  <h2 style="margin-bottom:14px">내 자산은 어디에 몰려 있을까</h2>
+  <div class="mixgrid">
+    <div class="card">
+      <h3>종류별 비중</h3>
+      <div class="donut"><svg id="donut" viewBox="0 0 200 200" role="img" aria-label="종류별 비중 도넛 그래프"></svg><ul class="dleg" id="dleg"></ul></div>
+      <div class="insight">
+        <div class="s" style="font-size:14px">위험자산(주식·코인) 대 안전자산(예·적금·현금)</div>
+        <div class="split" id="split"></div>
+        <div id="insight"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>종목별 비중 순위</h3>
+      <ol class="rank" id="rank"></ol>
+    </div>
   </div>
 </div></section>
 
+<section><div class="wrap">
+  <h2 style="margin-bottom:14px">월급 플랜</h2>
+  <p class="lead">한 달 실수령액을 넣고, 어디에 얼마를 쓰고 모을지 나눠 보세요. 저축·투자는 위 자산 종류와 같은 색으로 표시됩니다.</p>
+  <div class="salary"><label>월 실수령액 (원)<input id="salary" class="r" inputmode="numeric" placeholder="예: 3,000,000"></label><span class="s" id="salaryNote"></span></div>
+  <div class="flow" id="flow"></div>
+  <div class="flowleg" id="flowleg"></div>
+  <div class="plan" id="plan"></div>
+  <div class="guide" id="guide"></div>
+  <div class="yr" id="yr"></div>
+</div></section>
+
 <footer><div class="wrap">
-  <p><b>저장</b> · 입력한 자산은 <b>이 브라우저에만</b> 저장되고 어디에도 전송되지 않습니다. 다른 기기에서 보려면 백업 파일로 옮기세요.</p>
+  <p><b>저장</b> · 입력한 자산과 월급 플랜은 <b>이 브라우저에만</b> 저장되고 어디에도 전송되지 않습니다. 다른 기기에서 보려면 백업 파일로 옮기세요.</p>
   <div class="bk"><button class="btn ghost" id="exp" type="button">백업 내보내기</button><label class="btn ghost">백업 가져오기<input type="file" id="imp" accept="application/json,.json" class="hide"></label></div>
   <p><b>시세</b> · 국내주식 네이버 증권, 해외주식·환율 야후 파이낸스, 코인 업비트 원화 시세를 약 1시간마다 받아옵니다. 실시간이 아니며, 목록에 없는 종목은 현재가를 직접 넣을 수 있습니다.</p>
-  <p><b>예측</b> · 해마다 같은 수익률로 복리 성장하고 매달 같은 금액을 더 넣는다는 단순 가정입니다. 투자 조언이 아닙니다.</p>
+  <p><b>월급 가이드</b> · 50/30/20(필수 지출 50%, 생활비 30%, 저축·투자 20%)은 흔히 쓰는 참고 기준일 뿐 정답은 아닙니다.</p>
 </div></footer>
 <div id="toast" role="status"><span id="toastMsg"></span><button type="button" id="undo">되돌리기</button></div>
 
@@ -199,14 +231,18 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const num = v => { const x = parseFloat(String(v ?? '').replace(/[,\s원$]/g, '')); return isFinite(x) ? x : 0; };
 const has = v => String(v ?? '').trim() !== '';
 const CATS = [
-  {k:'kr',   n:'국내주식', c:'#6a3fd1', r:6,  s:4,   mk:true,  ph:'예: 005930', unit:'주'},
-  {k:'us',   n:'해외주식', c:'#0098a8', r:7,  s:4,   mk:true,  ph:'예: VOO', unit:'주'},
-  {k:'coin', n:'코인',     c:'#f0a400', r:10, s:12,  mk:true,  ph:'예: BTC', unit:'개'},
-  {k:'dep',  n:'예·적금',  c:'#3c8d2f', r:3,  s:0.5, mk:false},
-  {k:'cash', n:'현금',     c:'#8a8f98', r:0,  s:0,   mk:false},
+  {k:'kr',   n:'국내주식', c:'#6a3fd1', mk:true,  ph:'예: 005930', unit:'주', risk:true},
+  {k:'us',   n:'해외주식', c:'#0098a8', mk:true,  ph:'예: VOO', unit:'주', risk:true},
+  {k:'coin', n:'코인',     c:'#f0a400', mk:true,  ph:'예: BTC', unit:'개', risk:true},
+  {k:'dep',  n:'예·적금',  c:'#3c8d2f', mk:false},
+  {k:'cash', n:'현금',     c:'#8a8f98', mk:false},
 ];
 const C = Object.fromEntries(CATS.map(c => [c.k, c]));
-const Y0 = new Date().getFullYear();
+const GROUPS = [
+  {k:'fix', n:'고정 지출', c:'var(--fix)', guide:50, gn:'필수 지출', tip:'월세·관리비, 통신, 보험, 교통처럼 매달 거의 같은 돈'},
+  {k:'var', n:'생활비', c:'var(--var)', guide:30, gn:'생활비', tip:'식비, 쇼핑, 여가처럼 달마다 달라지는 돈'},
+  {k:'save', n:'저축·투자', c:'#0098a8', guide:20, gn:'저축·투자', tip:'적금, 주식 적립, 비상금'},
+];
 const LS = 'myAssets.v1';
 const SAMPLE = [
   {cat:'kr', code:'005930', qty:'20', cost:'3400000'},
@@ -215,20 +251,24 @@ const SAMPLE = [
   {cat:'dep', name:'적금', cost:'6000000', cur:'6150000'},
   {cat:'cash', name:'파킹통장', cost:'2000000', cur:''},
 ];
+const PLAN0 = [
+  {g:'fix', name:'월세·관리비'}, {g:'fix', name:'통신비'}, {g:'fix', name:'보험'}, {g:'fix', name:'교통비'},
+  {g:'var', name:'식비'}, {g:'var', name:'생활용품·쇼핑'}, {g:'var', name:'여가·모임'},
+  {g:'save', name:'적금', to:'dep'}, {g:'save', name:'해외주식 적립', to:'us'}, {g:'save', name:'비상금', to:'cash'},
+];
 const uid = () => Math.random().toString(36).slice(2, 10);
 const fmt = v => Math.round(v).toLocaleString('ko-KR');
 const won = v => v == null || !isFinite(v) ? '—' : fmt(v) + '원';
 const sgn = v => v > 0 ? '+' : '';
 const cls = v => v > 0 ? 'up' : v < 0 ? 'down' : '';
 const pct = v => v == null || !isFinite(v) ? '—' : sgn(v) + v.toFixed(2) + '%';
-const short = w => { const m = w / 10000; return Math.abs(m) >= 10000 ? (m / 10000).toFixed(Math.abs(m) >= 100000 ? 0 : 1).replace(/\.0$/, '') + '억' : fmt(m) + '만'; };
 const big = w => { if (!isFinite(w)) return '—'; const m = Math.round(w / 10000), e = Math.floor(Math.abs(m) / 10000), r = Math.abs(m) % 10000; return (w < 0 ? '-' : '') + (e ? fmt(e) + '억' + (r ? ' ' + fmt(r) + '만' : '') : fmt(r) + '만') + '원'; };
 const normCode = (cat, s) => { s = String(s || '').trim(); return cat === 'kr' ? s : s.toUpperCase(); };
 const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
 let P = {kr:{}, us:{}, coin:{}, usdkrw:null, updated:null};
-let st = {items:[], rates:{}, mon:{}, infl:2.5, end:2050, real:false};
-let isSample = false, editId = null, formCat = 'kr', lastDel = null, hoverI = null, proj = null;
+let st = {items:[], plan:{salary:'', rows:[]}};
+let isSample = false, editId = null, formCat = 'kr', lastDel = null;
 
 /* 시세 */
 function quote(h) {
@@ -244,16 +284,17 @@ function valueOf(h) {
 const label = h => C[h.cat].mk ? (quote(h).name || normCode(h.cat, h.code) || '이름 없음') : (h.name || C[h.cat].n);
 const priceTxt = q => q.cur === 'USD' ? '$' + q.raw.toLocaleString('en-US', {maximumFractionDigits:2}) : fmt(q.raw) + '원';
 
+let pricesLoaded = false;
 async function loadPrices() {
   try {
     const r = await fetch('prices.json?t=' + Date.now(), {cache:'no-store'});
     if (!r.ok) throw new Error(r.status);
     const d = await r.json();
-    P = {kr:d.kr || {}, us:d.us || {}, coin:d.coin || {}, usdkrw:d.usdkrw || null, updated:d.updated};
+    P = {kr:d.kr || {}, us:d.us || {}, coin:d.coin || {}, usdkrw:d.usdkrw || null, updated:d.updated}; pricesLoaded = true;
     const t = new Date(d.updated);
     $('quoteInfo').textContent = `시세 ${isNaN(t) ? '' : t.toLocaleString('ko-KR', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'})} 기준` + (P.usdkrw ? ` · 1달러 ${P.usdkrw.toLocaleString('ko-KR', {maximumFractionDigits:1})}원` : '');
   } catch (e) { $('quoteInfo').textContent = '시세를 불러오지 못했습니다. 잠시 후 다시 시도합니다.'; }
-  fillCodes(); if ($('form').classList.contains('on')) codeHint(); renderAll();
+  fillCodes(); if ($('form').classList.contains('on')) codeHint(); renderAssets();
 }
 
 /* 요약 */
@@ -268,10 +309,8 @@ function renderSummary() {
   $('sCost').textContent = `넣은 금액 ${won(t.cost)}` + (t.missing ? ` · 시세 없는 ${t.missing}개는 넣은 금액으로 계산` : '');
   $('sRate').textContent = pct(t.rate); $('sRate').className = cls(t.gain);
   $('sGain').textContent = t.gain ? sgn(t.gain) + won(t.gain) : '0원'; $('sGain').className = 'n ' + cls(t.gain);
-  const per = CATS.map(c => ({c, t:totals(st.items.filter(h => h.cat === c.k))}));
-  $('mix').innerHTML = per.filter(p => p.t.val > 0).map(p => `<i style="--c:${p.c.c};flex-grow:${p.t.val}" title="${esc(p.c.n)}"></i>`).join('');
-  $('cats').innerHTML = per.map(({c, t:ct}) => {
-    const share = t.val ? ct.val / t.val * 100 : 0;
+  $('cats').innerHTML = CATS.map(c => {
+    const ct = totals(st.items.filter(h => h.cat === c.k)), share = t.val ? ct.val / t.val * 100 : 0;
     return `<div class="catrow${ct.count ? '' : ' off'}" style="--c:${c.c}">
       <span class="nm"><span class="dot"></span>${esc(c.n)} <span class="s">${share.toFixed(1)}%</span></span>
       <span class="r c-cost"><span class="s">넣은 금액</span><span class="n" style="font-weight:400">${esc(won(ct.cost))}</span></span>
@@ -292,8 +331,9 @@ function renderRows() {
     for (const h of list) {
       const q = c.mk ? quote(h) : null, v = valueOf(h), cost = num(h.cost);
       const g = v == null ? null : v - cost, r = v == null || !cost ? null : g / cost * 100;
-      const sub = c.mk ? `${esc(normCode(h.cat, h.code))} · ${esc(num(h.qty).toLocaleString('ko-KR', {maximumFractionDigits:8}))}${c.unit}` : '직접 입력';
-      const price = !c.mk ? '<span class="s">—</span>' : q.src === 'none' ? '<span class="s">시세 없음</span>'
+      const sub = c.mk ? `${esc(normCode(h.cat, h.code))} · ${esc(num(h.qty).toLocaleString('ko-KR', {maximumFractionDigits:8}))}${c.unit}` : '금액 직접 입력';
+      const price = !c.mk ? '<span class="s">시세 없는 자산</span>'
+        : q.src === 'none' ? (pricesLoaded ? '<span class="s">자동 시세 없음</span><button type="button" class="fixp" data-edit>현재가 넣기</button>' : '<span class="s">불러오는 중</span>')
         : `<span class="n">${esc(priceTxt(q))}${q.src === 'manual' ? '<span class="tag">직접</span>' : q.stale ? '<span class="tag">지연</span>' : ''}</span><span class="s ${cls(q.change)}">${q.change != null ? '오늘 ' + esc(pct(q.change)) : ''}</span>`;
       html += `<div class="item" data-id="${esc(h.id)}">
         <div class="c1"><span class="t">${esc(label(h))}</span><span class="s">${sub}</span></div>
@@ -304,6 +344,38 @@ function renderRows() {
     }
   }
   $('rows').innerHTML = html;
+}
+
+/* 비중 */
+function renderMix() {
+  const t = totals(st.items), per = CATS.map(c => ({c, v:totals(st.items.filter(h => h.cat === c.k)).val})).filter(p => p.v > 0);
+  const R = 78, L = 2 * Math.PI * R; let off = 0, segs = '';
+  const gap = per.length > 1 ? 2 : 0;
+  for (const p of per) {
+    const len = t.val ? p.v / t.val * L : 0;
+    segs += `<circle cx="100" cy="100" r="${R}" fill="none" stroke="${p.c.c}" stroke-width="30" stroke-dasharray="${Math.max(0, len - gap).toFixed(2)} ${(L - Math.max(0, len - gap)).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 100 100)"/>`;
+    off += len;
+  }
+  const top = [...per].sort((a, b) => b.v - a.v)[0];
+  $('donut').innerHTML = (per.length ? segs : `<circle cx="100" cy="100" r="${R}" fill="none" style="stroke:var(--line)" stroke-width="30"/>`) +
+    `<text x="100" y="94" text-anchor="middle" font-size="13" style="fill:var(--mute)">가장 많은 곳</text><text x="100" y="118" text-anchor="middle" font-size="20" font-weight="800" style="fill:var(--ink)">${top ? esc(top.c.n) : '—'}</text>`;
+  $('dleg').innerHTML = CATS.map(c => { const v = (per.find(p => p.c === c) || {v:0}).v, s = t.val ? v / t.val * 100 : 0;
+    return `<li style="--c:${c.c}${v ? '' : ';opacity:.45'}"><span class="dot"></span><span>${esc(c.n)} <span class="s">${esc(big(v))}</span></span><span class="p">${s.toFixed(1)}%</span></li>`; }).join('');
+
+  const risk = per.filter(p => p.c.risk).reduce((s, p) => s + p.v, 0), safe = t.val - risk;
+  const rp = t.val ? risk / t.val * 100 : 0;
+  $('split').innerHTML = t.val ? `${rp > 0 ? `<span style="flex:${risk};background:#6a3fd1">위험 ${rp.toFixed(0)}%</span>` : ''}${rp < 100 ? `<span style="flex:${safe};background:#3c8d2f">안전 ${(100 - rp).toFixed(0)}%</span>` : ''}` : '<span style="flex:1;background:var(--line)"></span>';
+  const items = st.items.map(h => ({h, v:valueOf(h) ?? num(h.cost)})).sort((a, b) => b.v - a.v);
+  const one = items[0];
+  const msg = !t.val ? '자산을 넣으면 비중을 분석해 드려요.'
+    : `<b>${esc(top.c.n)}</b>에 ${(top.v / t.val * 100).toFixed(1)}%가 몰려 있고, 한 종목으로는 <b>${esc(label(one.h))}</b>가 ${(one.v / t.val * 100).toFixed(1)}%로 가장 큽니다. ` +
+      (rp >= 80 ? '주식·코인 비중이 높아 시장이 흔들리면 자산도 크게 움직일 수 있어요.' : rp <= 30 ? '안전자산 비중이 높아 안정적이지만, 불어나는 속도는 느릴 수 있어요.' : '위험자산과 안전자산이 비교적 고르게 나뉘어 있어요.');
+  $('insight').innerHTML = `<p style="margin:8px 0 0">${msg}</p>`;
+
+  $('rank').innerHTML = items.length ? items.slice(0, 8).map((x, i) => { const s = t.val ? x.v / t.val * 100 : 0, c = C[x.h.cat];
+    return `<li style="--c:${c.c}"><span class="no">${i + 1}</span><span class="nm"><span class="dot"></span><span>${esc(label(x.h))}</span></span><span><span class="n">${s.toFixed(1)}%</span> <span class="s">${esc(big(x.v))}</span></span><span class="bar"><i style="width:${s.toFixed(1)}%"></i></span></li>`; }).join('')
+    + (items.length > 8 ? `<li class="s" style="display:block">외 ${items.length - 8}개</li>` : '')
+    : '<li class="mute" style="display:block">입력한 자산이 없습니다.</li>';
 }
 
 /* 입력 폼 */
@@ -319,7 +391,7 @@ function setFormCat(k) {
 }
 function codeHint() {
   const c = C[formCat];
-  if (!c.mk) { $('fMpL').classList.add('hide'); $('fHint').textContent = '지금 금액을 비워 두면 넣은 금액과 같다고 봅니다.'; return; }
+  if (!c.mk) { $('fMpL').classList.add('hide'); $('fHint').textContent = '예·적금과 현금은 시세가 없어서 지금 금액을 직접 적어요. 비워 두면 넣은 금액과 같다고 봅니다.'; return; }
   const code = normCode(formCat, $('fCode').value), q = P[formCat][code];
   $('fMpL').classList.toggle('hide', !!q || !code);
   $('fHint').textContent = !code ? `목록에서 고르거나 ${c.ph.replace('예: ', '')}처럼 입력하세요. 넣은 금액은 실제로 쓴 원화 금액이에요${formCat === 'us' ? '(환율 변동까지 수익률에 반영)' : ''}.`
@@ -346,7 +418,7 @@ $('form').addEventListener('submit', e => {
   if (!num(h.cost)) { $('fHint').textContent = '넣은 금액을 적어 주세요.'; $('fCost').focus(); return; }
   const i = st.items.findIndex(x => x.id === h.id);
   if (i >= 0) st.items[i] = h; else st.items.push(h);
-  const keep = formCat; closeForm(); setFormCat(keep); changed();
+  const keep = formCat; closeForm(); setFormCat(keep); save(); renderAssets();
 });
 $('rows').addEventListener('click', e => {
   const row = e.target.closest('.item'); if (!row) return;
@@ -356,104 +428,80 @@ $('rows').addEventListener('click', e => {
     editId = h.id; setFormCat(h.cat);
     $('fCode').value = h.code || ''; $('fName').value = h.name || ''; $('fQty').value = h.qty || ''; $('fCost').value = h.cost || ''; $('fCur').value = h.cur || ''; $('fMp').value = h.mp || '';
     codeHint(); openForm(`수정: ${label(h)}`); $('form').scrollIntoView({block:'center', behavior:smooth()});
+    if (!$('fMpL').classList.contains('hide')) $('fMp').focus();
   } else if (e.target.closest('[data-del]')) {
-    lastDel = {h, i}; st.items.splice(i, 1); changed();
+    lastDel = {h, i}; st.items.splice(i, 1); save(); renderAssets();
     $('toastMsg').textContent = `'${label(h)}' 삭제됨`; $('toast').classList.add('on');
     clearTimeout($('toast')._t); $('toast')._t = setTimeout(() => $('toast').classList.remove('on'), 6000);
   }
 });
-$('undo').addEventListener('click', () => { if (!lastDel) return; st.items.splice(Math.min(lastDel.i, st.items.length), 0, lastDel.h); lastDel = null; $('toast').classList.remove('on'); changed(); });
+$('undo').addEventListener('click', () => { if (!lastDel) return; st.items.splice(Math.min(lastDel.i, st.items.length), 0, lastDel.h); lastDel = null; $('toast').classList.remove('on'); save(); renderAssets(); });
 
-/* 2050 예측 */
-const rateOf = (k, sc) => { const b = has(st.rates[k]) ? num(st.rates[k]) : C[k].r; return Math.max(-50, Math.min(100, sc === 'low' ? b - C[k].s : sc === 'high' ? b + C[k].s : b)); };
-function project(sc) {
-  const n = Math.max(1, st.end - Y0), inf = 1 + num(st.infl) / 100, by = {};
-  for (const c of CATS) {
-    let v = totals(st.items.filter(h => h.cat === c.k)).val; const g = Math.pow(1 + rateOf(c.k, sc) / 100, 1 / 12), mon = num(st.mon[c.k]);
-    const arr = [v]; for (let y = 1; y <= n; y++) { for (let m = 0; m < 12; m++) v = v * g + mon; arr.push(v); }
-    by[c.k] = st.real ? arr.map((x, y) => x / Math.pow(inf, y)) : arr;
-  }
-  return {by, total:by.kr.map((_, y) => CATS.reduce((s, c) => s + by[c.k][y], 0))};
+/* 월급 플랜 */
+const toColor = k => C[k] ? C[k].c : '#0098a8';
+function renderPlan() {
+  $('salary').value = st.plan.salary ? fmt(num(st.plan.salary)) : '';
+  $('plan').innerHTML = GROUPS.map(g => `<div class="pg"><h3><span><span class="dot" style="--c:${g.c}"></span>${esc(g.n)}</span><span class="n" id="gsum-${g.k}"></span></h3>
+    <p class="s" style="white-space:normal;margin:-6px 0 10px">${esc(g.tip)}</p>
+    ${st.plan.rows.filter(r => r.g === g.k).map(r => `<div class="prow${g.k === 'save' ? ' inv' : ''}" data-id="${esc(r.id)}">
+      <input data-f="name" value="${esc(r.name)}" placeholder="항목 이름" aria-label="항목 이름">
+      <input data-f="amt" class="r" inputmode="numeric" value="${r.amt ? esc(fmt(num(r.amt))) : ''}" placeholder="0" aria-label="${esc(r.name || '항목')} 금액">
+      <button type="button" class="x" data-x aria-label="${esc(r.name || '항목')} 삭제">×</button>
+      ${g.k === 'save' ? `<select class="to" data-f="to" aria-label="어디로 모을지" style="border-left:6px solid ${toColor(r.to)}">${CATS.map(c => `<option value="${c.k}"${c.k === r.to ? ' selected' : ''}>→ ${esc(c.n)}</option>`).join('')}</select>` : ''}
+    </div>`).join('')}
+    <button type="button" class="btn ghost sm add" data-add="${g.k}">+ 항목 추가</button></div>`).join('');
+  renderPlanSummary();
 }
-function renderProjection() {
-  proj = {base:project('base'), low:project('low'), high:project('high')};
-  const L = proj.base.total.length - 1;
-  $('eLabel').textContent = `${Y0 + L}년 예상` + (st.real ? ' · 오늘 돈 가치' : '');
-  $('eBase').textContent = big(proj.base.total[L]);
-  $('eRange').textContent = `${big(proj.low.total[L])} ~ ${big(proj.high.total[L])}`;
-  readout(hoverI ?? L); draw();
+function renderPlanSummary() {
+  const sal = num(st.plan.salary), sum = k => st.plan.rows.filter(r => r.g === k).reduce((s, r) => s + num(r.amt), 0);
+  const fix = sum('fix'), vr = sum('var'), sv = sum('save'), used = fix + vr + sv, left = sal - used;
+  for (const g of GROUPS) { const el = $('gsum-' + g.k); if (el) el.textContent = won(sum(g.k)); }
+  $('salaryNote').textContent = sal ? (left >= 0 ? `남는 돈 ${won(left)}` : `${won(-left)} 초과`) : '실수령액을 넣으면 비율과 가이드가 계산돼요.';
+  $('salaryNote').className = 's ' + (sal && left < 0 ? 'warn' : '');
+  const base = Math.max(sal, used) || 1;
+  const saveBy = CATS.map(c => ({c, v:st.plan.rows.filter(r => r.g === 'save' && (r.to || 'dep') === c.k).reduce((s, r) => s + num(r.amt), 0)})).filter(x => x.v > 0);
+  const segs = [{n:'고정 지출', v:fix, c:'var(--fix)'}, {n:'생활비', v:vr, c:'var(--var)'}, ...saveBy.map(x => ({n:'저축 ' + x.c.n, v:x.v, c:x.c.c})), {n:'남는 돈', v:Math.max(0, left), c:'transparent'}];
+  $('flow').innerHTML = used || sal ? segs.filter(s => s.v > 0).map(s => { const w = s.v / base * 100; return `<i style="--c:${s.c};width:${w.toFixed(2)}%;${s.c === 'transparent' ? 'color:var(--mute)' : ''}" title="${esc(s.n)}">${w >= 9 ? w.toFixed(0) + '%' : ''}</i>`; }).join('') : '';
+  $('flowleg').innerHTML = segs.filter(s => s.v > 0).map(s => `<span><span class="dot" style="--c:${s.c === 'transparent' ? 'var(--line)' : s.c}"></span>${esc(s.n)} <b class="n">${esc(won(s.v))}</b>${sal ? ` <span class="s">${(s.v / sal * 100).toFixed(0)}%</span>` : ''}</span>`).join('') || '<span class="s">항목에 금액을 넣으면 월급이 어디로 가는지 보여 드려요.</span>';
+  $('guide').innerHTML = GROUPS.map(g => {
+    const v = g.k === 'fix' ? fix : g.k === 'var' ? vr : sv, p = sal ? v / sal * 100 : 0;
+    const good = g.k === 'save' ? p >= g.guide : p <= g.guide;
+    const verdict = !sal ? '' : g.k === 'save' ? (good ? '목표 이상 저축 중' : `권장보다 ${won(sal * g.guide / 100 - v)} 적음`) : (good ? '권장 범위 안' : `권장보다 ${won(v - sal * g.guide / 100)} 많음`);
+    return `<div class="gd" style="--c:${g.c}"><span><b>${esc(g.gn)}</b> <span class="s">권장 ${g.guide}%${sal ? ' · ' + esc(won(sal * g.guide / 100)) : ''}</span></span>
+      <div class="meter"><i style="width:${Math.min(100, p).toFixed(1)}%"></i><b style="left:${g.guide}%"></b></div>
+      <span class="v">내 비율 <b class="n">${sal ? p.toFixed(0) + '%' : '—'}</b> <span class="${good ? 'ok' : 'warn'}">${esc(verdict)}</span></span></div>`;
+  }).join('');
+  $('yr').innerHTML = sv ? `<div><span class="s">저축률</span><span class="n">${sal ? (sv / sal * 100).toFixed(0) + '%' : '—'}</span></div><div><span class="s">1년이면</span><span class="n">${esc(big(sv * 12))}</span></div><div><span class="s">3년이면</span><span class="n">${esc(big(sv * 36))}</span></div><div><span class="s">지금 자산 + 1년 저축</span><span class="n">${esc(big(totals(st.items).val + sv * 12))}</span></div><p class="s" style="flex-basis:100%;margin:0;white-space:normal">수익은 빼고 모은 원금만 더한 금액입니다.</p>` : '';
 }
-function readout(i) { if (proj) $('readout').innerHTML = `<b>${Y0 + i}년</b> &nbsp;기본 <b class="n">${esc(big(proj.base.total[i]))}</b> <span class="mute">· 비관 ${esc(short(proj.low.total[i]))} ~ 낙관 ${esc(short(proj.high.total[i]))}</span>`; }
-const niceStep = x => { const p = 10 ** Math.floor(Math.log10(x || 1)), f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
-const svg = $('chart');
-function draw() {
-  const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H || !proj) return;
-  const B = proj.base, n = B.total.length - 1, narrow = W < 520;
-  const bMax = Math.max(1, ...B.total), hMax = Math.max(...proj.high.total);
-  const max = Math.min(hMax, bMax * 1.7) * 1.06;               // 낙관선이 너무 크면 위를 잘라 기본선이 잘 보이게
-  const L = narrow ? 56 : 62, R = 16, Tp = 16, Bt = 28;
-  const x = i => L + (W - L - R) * i / n, y = v => Tp + (H - Tp - Bt) * (1 - Math.max(0, Math.min(v, max)) / max);
-  const pts = a => a.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1));
-  let out = '', acc = new Array(n + 1).fill(0);
-  const step = niceStep(max / (narrow ? 3 : 4));
-  for (let v = 0; v <= max; v += step) out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" style="fill:var(--mute)">${esc(v ? short(v) : '0')}</text>`;
-  out += `<path d="M${pts(proj.high.total).join('L')}L${pts(proj.low.total).reverse().join('L')}Z" style="fill:var(--ink)" fill-opacity=".08"/>`;
-  for (const c of CATS) {
-    const arr = B.by[c.k]; if (!arr.some(v => v > 0)) continue;
-    const top = acc.map((a, i) => a + Math.max(0, arr[i]));
-    out += `<path d="M${pts(top).join('L')}L${pts(acc).reverse().join('L')}Z" fill="${c.c}" fill-opacity=".85"/>`; acc = top;
-  }
-  out += `<polyline fill="none" style="stroke:var(--ink)" stroke-width="2.5" points="${pts(B.total).join(' ')}"/>`;
-  if (hMax > max) out += `<text x="${W - R}" y="${Tp + 12}" text-anchor="end" font-size="12" style="fill:var(--mute)">낙관 ${esc(short(hMax))}까지 ↑</text>`;
-  const every = n <= 12 ? 2 : narrow ? 8 : 4;
-  for (let i = 0; i <= n; i++) if ((i % every === 0 && n - i >= every / 2) || i === n) out += `<text x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === n ? 'end' : 'middle'}" font-size="12" style="fill:var(--mute)">${Y0 + i}</text>`;
-  const hi = hoverI ?? n;
-  out += `<line id="vl" x1="${x(hi)}" x2="${x(hi)}" y1="${Tp}" y2="${H - Bt}" style="stroke:var(--mute)" stroke-dasharray="3 3"/><circle id="vc" cx="${x(hi)}" cy="${y(B.total[hi])}" r="5" style="fill:var(--bg);stroke:var(--ink)" stroke-width="2.5"/>`;
-  if (!st.items.length) out += `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="15" style="fill:var(--mute)">자산을 넣으면 그래프가 그려집니다</text>`;
-  svg.innerHTML = out; Object.assign(svg, {_x:x, _y:y, _n:n, _L:L, _R:R});
-}
-svg.addEventListener('pointermove', e => {
-  if (!proj || !svg._n) return;
-  const r = svg.getBoundingClientRect();
-  const i = Math.max(0, Math.min(svg._n, Math.round((e.clientX - r.left - svg._L) / (r.width - svg._L - svg._R) * svg._n)));
-  if (i === hoverI) return; hoverI = i; readout(i);
-  const vl = $('vl'), vc = $('vc'); if (!vl) return;
-  vl.setAttribute('x1', svg._x(i)); vl.setAttribute('x2', svg._x(i)); vc.setAttribute('cx', svg._x(i)); vc.setAttribute('cy', svg._y(proj.base.total[i]));
+$('salary').addEventListener('input', e => { st.plan.salary = String(num(e.target.value) || ''); renderPlanSummary(); save(); });
+$('salary').addEventListener('blur', e => { e.target.value = num(e.target.value) ? fmt(num(e.target.value)) : ''; });
+$('plan').addEventListener('input', e => {
+  const row = e.target.closest('.prow'), f = e.target.dataset.f; if (!row || !f) return;
+  const r = st.plan.rows.find(x => x.id === row.dataset.id); if (!r) return;
+  r[f] = f === 'amt' ? String(num(e.target.value) || '') : e.target.value;
+  if (f === 'to') e.target.style.borderLeftColor = toColor(r.to);
+  renderPlanSummary(); save();
 });
-svg.addEventListener('pointerleave', () => { hoverI = null; draw(); readout(proj.base.total.length - 1); });
-const chartRO = new ResizeObserver(draw); chartRO.observe(svg);
-$('legend').innerHTML = CATS.map(c => `<li><span class="dot" style="--c:${c.c}"></span>${esc(c.n)}</li>`).join('') + '<li><span class="band"></span>비관~낙관 범위</li>';
-function renderAssume() {
-  $('assume').innerHTML = CATS.map(c => `<div class="arow" style="--c:${c.c}"><span class="nm"><span class="dot"></span>${esc(c.n)} <span class="s">±${c.s}</span></span>
-    <input type="number" step="0.1" data-rate="${c.k}" value="${esc(st.rates[c.k] ?? '')}" placeholder="${c.r}" aria-label="${esc(c.n)} 기대 수익률">
-    <input inputmode="numeric" data-mon="${c.k}" value="${esc(st.mon[c.k] ?? '')}" placeholder="0" aria-label="${esc(c.n)} 매달 더 넣을 돈"></div>`).join('');
-  $('infl').value = st.infl; $('endY').value = st.end;
-  $('mNom').setAttribute('aria-pressed', !st.real); $('mReal').setAttribute('aria-pressed', st.real);
-}
-$('assume').addEventListener('input', e => {
-  const k = e.target.dataset.rate || e.target.dataset.mon; if (!k) return;
-  const obj = e.target.dataset.rate ? st.rates : st.mon;
-  if (has(e.target.value)) obj[k] = e.target.value; else delete obj[k];
-  renderProjection(); save();
+$('plan').addEventListener('focusout', e => { if (e.target.dataset.f === 'amt') e.target.value = num(e.target.value) ? fmt(num(e.target.value)) : ''; });
+$('plan').addEventListener('click', e => {
+  const add = e.target.closest('[data-add]');
+  if (add) { const r = {id:uid(), g:add.dataset.add, name:'', amt:'', to:add.dataset.add === 'save' ? 'dep' : undefined}; st.plan.rows.push(r); save(); renderPlan(); document.querySelector(`.prow[data-id="${r.id}"] input`)?.focus(); return; }
+  if (e.target.closest('[data-x]')) { const id = e.target.closest('.prow').dataset.id; st.plan.rows = st.plan.rows.filter(x => x.id !== id); save(); renderPlan(); }
 });
-$('infl').addEventListener('input', e => { st.infl = e.target.value; renderProjection(); save(); });
-$('endY').addEventListener('change', e => { st.end = Math.min(2100, Math.max(Y0 + 1, Math.round(num(e.target.value)) || 2050)); e.target.value = st.end; hoverI = null; renderProjection(); save(); });
-$('mNom').addEventListener('click', () => { st.real = false; renderAssume(); renderProjection(); save(); });
-$('mReal').addEventListener('click', () => { st.real = true; renderAssume(); renderProjection(); save(); });
 
 /* 저장 · 백업 */
 function save() {
   if (isSample) { isSample = false; $('banner').classList.remove('on'); }
   try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) {}
 }
-function changed() { save(); renderSummary(); renderRows(); renderProjection(); }
 function clean(d) {
   const items = Array.isArray(d.items) ? d.items.filter(h => h && C[h.cat]).map(h => ({id:String(h.id || uid()), cat:h.cat, code:String(h.code ?? ''), name:String(h.name ?? ''), qty:String(h.qty ?? ''), cost:String(h.cost ?? ''), cur:String(h.cur ?? ''), mp:String(h.mp ?? '')})) : [];
-  const obj = o => o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([k]) => C[k]).map(([k, v]) => [k, String(v)])) : {};
-  return {items, rates:obj(d.rates), mon:obj(d.mon), infl:d.infl ?? 2.5, end:Math.min(2100, Math.max(Y0 + 1, num(d.end) || 2050)), real:!!d.real};
+  const p = d.plan && typeof d.plan === 'object' ? d.plan : null;
+  const rows = p && Array.isArray(p.rows) ? p.rows.filter(r => r && ['fix', 'var', 'save'].includes(r.g)).map(r => ({id:String(r.id || uid()), g:r.g, name:String(r.name ?? ''), amt:String(r.amt ?? ''), to:C[r.to] ? r.to : (r.g === 'save' ? 'dep' : undefined)})) : PLAN0.map(r => ({id:uid(), amt:'', ...r}));
+  return {items, plan:{salary:p ? String(p.salary ?? '') : '', rows}};
 }
 $('exp').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify({app:'my-assets', v:1, ...st}, null, 1)], {type:'application/json'});
+  const blob = new Blob([JSON.stringify({app:'my-assets', v:2, ...st}, null, 1)], {type:'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `내자산-백업-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
@@ -461,18 +509,20 @@ $('imp').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const d = clean(JSON.parse(await f.text()));
-    if (!confirm(`백업의 자산 ${d.items.length}개로 지금 목록을 바꿀까요?`)) return;
+    if (!confirm(`백업의 자산 ${d.items.length}개와 월급 플랜으로 지금 내용을 바꿀까요?`)) return;
     st = d; isSample = false; $('banner').classList.remove('on'); save(); renderAll();
   } catch (err) { alert('백업 파일을 읽지 못했습니다.'); }
 });
-$('clearSample').addEventListener('click', () => { st.items = []; changed(); editId = null; openForm(); $('fCode').focus(); });
+$('clearSample').addEventListener('click', () => { st.items = []; save(); renderAssets(); editId = null; openForm(); $('fCode').focus(); });
 $('keepSample').addEventListener('click', () => save());
 
-function renderAll() { renderSummary(); renderRows(); renderAssume(); renderProjection(); }
+function renderAssets() { renderSummary(); renderRows(); renderMix(); renderPlanSummary(); }
+function renderAll() { renderPlan(); renderAssets(); }
 
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) {}
-if (saved) st = clean(saved); else { st.items = SAMPLE.map(h => ({id:uid(), code:'', name:'', qty:'', cur:'', mp:'', ...h})); isSample = true; $('banner').classList.add('on'); }
+if (saved) st = clean(saved);
+else { st = clean({}); st.items = SAMPLE.map(h => ({id:uid(), code:'', name:'', qty:'', cur:'', mp:'', ...h})); isSample = true; $('banner').classList.add('on'); }
 setFormCat('kr'); renderAll(); loadPrices();
 setInterval(loadPrices, 10 * 60 * 1000);
 }
