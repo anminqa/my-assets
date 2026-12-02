@@ -194,7 +194,11 @@ footer p{margin:0 0 8px;max-width:80ch}
       <label id="fAvgL"><span id="fAvgLabel">평균단가 (원)</span><input id="fAvg" class="r" inputmode="decimal" placeholder="0"></label>
       <label id="fFxL" class="hide">살 때 환율 (선택)<input id="fFx" class="r" inputmode="decimal" placeholder="비우면 지금 환율"></label>
       <label id="fCostL" class="hide">넣은 금액 (원)<input id="fCost" class="r" inputmode="numeric" placeholder="0"></label>
-      <label id="fCurL" class="hide">지금 금액 (원)<input id="fCur" class="r" inputmode="numeric" placeholder="비우면 넣은 금액"></label>
+      <label id="fFtL" class="hide">펀드 종류<select id="fFt"><option value="s">주식형</option><option value="m">혼합형·TDF</option><option value="b">채권형·MMF</option></select></label>
+      <label id="fRateL" class="hide">연 금리 (%)<input id="fRate" class="r" inputmode="decimal" placeholder="예: 3.2"></label>
+      <label id="fDateL" class="hide">매수일<input id="fDate" type="date"></label>
+      <label id="fMatL" class="hide">만기일 (선택)<input id="fMat" type="date"></label>
+      <label id="fCurL" class="hide"><span id="fCurLabel">지금 금액 (원)</span><input id="fCur" class="r" inputmode="numeric" placeholder="비우면 넣은 금액"></label>
       <label id="fMpL" class="hide"><span id="fMpLabel">현재가 직접 입력</span><input id="fMp" class="r" inputmode="decimal" placeholder="0"></label>
     </div>
     <p class="hint" id="fHint"></p>
@@ -262,13 +266,16 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const num = v => { const x = parseFloat(String(v ?? '').replace(/[,\s원$]/g, '')); return isFinite(x) ? x : 0; };
 const has = v => String(v ?? '').trim() !== '';
 const CATS = [
-  {k:'kr',   n:'국내주식', c:'#6a3fd1', mk:true,  ph:'예: 삼성전자, 005930', unit:'주', risk:true},
-  {k:'us',   n:'해외주식', c:'#0098a8', mk:true,  ph:'예: 애플, VOO', unit:'주', risk:true},
+  {k:'kr',   n:'국내 주식·ETF', c:'#6a3fd1', mk:true,  ph:'예: 삼성전자, KODEX 200, 국고채', unit:'주', risk:true},
+  {k:'us',   n:'해외 주식·ETF', c:'#0098a8', mk:true,  ph:'예: 엔비디아, VOO, TLT', unit:'주', risk:true},
   {k:'coin', n:'코인',     c:'#f0a400', mk:true,  ph:'예: 비트코인, BTC', unit:'개', risk:true},
-  {k:'dep',  n:'예·적금',  c:'#3c8d2f', mk:false},
-  {k:'cash', n:'현금',     c:'#8a8f98', mk:false},
+  {k:'fund', n:'펀드',     c:'#c8457e', mk:false, risk:true, nph:'예: 미래에셋 글로벌그레이트컨슈머 펀드'},
+  {k:'bond', n:'채권',     c:'#2f6fd6', mk:false, nph:'예: 국고채 3년, 개인투자용 국채 10년'},
+  {k:'dep',  n:'예·적금',  c:'#3c8d2f', mk:false, nph:'예: 청년도약계좌'},
+  {k:'cash', n:'현금',     c:'#8a8f98', mk:false, nph:'예: 파킹통장'},
 ];
 const C = Object.fromEntries(CATS.map(c => [c.k, c]));
+const FTYPES = {s:'주식형', m:'혼합형·TDF', b:'채권형·MMF'};
 const GROUPS = [
   {k:'fix', n:'고정 지출', c:'var(--fix)', guide:50, gn:'필수 지출', tip:'월세·관리비, 통신, 보험, 교통처럼 매달 거의 같은 돈'},
   {k:'var', n:'생활비', c:'var(--var)', guide:30, gn:'생활비', tip:'식비, 쇼핑, 여가처럼 달마다 달라지는 돈'},
@@ -326,8 +333,23 @@ function quote(h) {
   if (num(h.mp) > 0) return {name:'', raw:num(h.mp), cur:h.cat === 'us' ? 'USD' : 'KRW', krw:h.cat === 'us' ? (fx ? num(h.mp) * fx : null) : num(h.mp), change:null, src:'manual'};
   return {name:'', krw:null, src:'none'};
 }
+/* 위험자산으로 볼 비율 0~1. 채권형 ETF·펀드는 0, 혼합형·TDF는 0.5 (irp=true면 IRP·DC 규정대로 0) */
+function riskShare(h, irp) {
+  const c = C[h.cat]; if (!c.risk) return 0;
+  const k = c.mk ? ((P[h.cat] || {})[normCode(h.cat, h.code)] || {}).k : h.ft;
+  return k === 'b' ? 0 : k === 'm' ? (irp ? 0 : .5) : 1;
+}
+const riskOf = (list, irp) => list.reduce((s, h) => s + (valueOf(h) ?? (costOf(h) || 0)) * riskShare(h, irp), 0);
+/* 채권: 금리·매수일이 있으면 오늘(만기 넘으면 만기일)까지 세전 단리 이자를 더한다 */
+const dayMs = 864e5;
+function bondAccrued(h) {
+  if (!num(h.rate) || !h.bd) return null;
+  const s = Date.parse(h.bd), m = h.md ? Date.parse(h.md) : NaN; if (isNaN(s)) return null;
+  const days = Math.max(0, ((isNaN(m) ? Date.now() : Math.min(Date.now(), m)) - s) / dayMs);
+  return num(h.cost) * (1 + num(h.rate) / 100 * days / 365);
+}
 function valueOf(h) {
-  if (!C[h.cat].mk) return has(h.cur) ? num(h.cur) : num(h.cost);
+  if (!C[h.cat].mk) return has(h.cur) ? num(h.cur) : h.cat === 'bond' ? (bondAccrued(h) ?? num(h.cost)) : num(h.cost);
   const q = quote(h); return q.krw == null ? null : q.krw * num(h.qty);
 }
 /* 매수 금액(원): 주식·코인은 수량 × 평균단가 (미국은 살 때 환율, 없으면 지금 환율), 예·적금·현금은 넣은 금액 */
@@ -341,15 +363,17 @@ const avgTxt = h => h.cat === 'us' ? '$' + num(h.avg).toLocaleString('en-US', {m
 const label = h => C[h.cat].mk ? (quote(h).name || normCode(h.cat, h.code) || '이름 없음') : (h.name || C[h.cat].n);
 const priceTxt = q => q.cur === 'USD' ? '$' + q.raw.toLocaleString('en-US', {maximumFractionDigits:2}) : fmt(q.raw) + '원';
 
-let pricesLoaded = false;
+let pricesLoaded = false, IDX = {};
+const normQ = s => String(s || '').toLowerCase().replace(/[\s·\-_.()]/g, '');
+function buildIdx() { IDX = {}; for (const cat of ['kr', 'us', 'coin']) IDX[cat] = Object.entries(P[cat] || {}).map(([k, v]) => [k, k.toLowerCase(), normQ(v.name)]); }
 async function loadPrices() {
   try {
     const r = await fetch('prices.json?t=' + Date.now(), {cache:'no-store'});
     if (!r.ok) throw new Error(r.status);
     const d = await r.json();
-    P = {kr:d.kr || {}, us:d.us || {}, coin:d.coin || {}, usdkrw:d.usdkrw || null, updated:d.updated}; pricesLoaded = true;
+    P = {kr:d.kr || {}, us:d.us || {}, coin:d.coin || {}, usdkrw:d.usdkrw || null, updated:d.updated}; pricesLoaded = true; buildIdx();
     const t = new Date(d.updated);
-    $('quoteInfo').textContent = `시세 ${isNaN(t) ? '' : t.toLocaleString('ko-KR', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'})} 기준` + (P.usdkrw ? ` · 1달러 ${P.usdkrw.toLocaleString('ko-KR', {maximumFractionDigits:1})}원` : '');
+    $('quoteInfo').textContent = `시세 ${isNaN(t) ? '' : t.toLocaleString('ko-KR', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'})} 기준` + (P.usdkrw ? ` · 1달러 ${P.usdkrw.toLocaleString('ko-KR', {maximumFractionDigits:1})}원` : '') + ` · ${fmt(Object.keys(P.kr).length + Object.keys(P.us).length + Object.keys(P.coin).length)}종목`;
   } catch (e) { $('quoteInfo').textContent = '시세를 불러오지 못했습니다. 잠시 후 다시 시도합니다.'; }
   fillCodes(); if ($('form').classList.contains('on')) codeHint(); renderAssets();
 }
@@ -392,8 +416,14 @@ function renderRows() {
       const c = C[h.cat], q = c.mk ? quote(h) : null, v = valueOf(h), cost = costOf(h);
       const g = v == null || cost == null ? null : v - cost, r = g == null || !cost ? null : g / cost * 100;
       const where = viewBy === 'acc' ? `<span style="color:${c.c}">●</span> ${esc(c.n)} · ` : (st.accounts.length > 1 ? `${esc(accOf(h).name)} · ` : '');
-      const sub = where + (c.mk ? `${esc(normCode(h.cat, h.code))} · ${esc(num(h.qty).toLocaleString('ko-KR', {maximumFractionDigits:8}))}${c.unit}${has(h.avg) ? ' · 평단 ' + esc(avgTxt(h)) : ''}` : '금액 직접 입력');
-      const price = !c.mk ? '<span class="s">시세 없는 자산</span>'
+      const qk = c.mk ? ((P[h.cat] || {})[normCode(h.cat, h.code)] || {}).k : null;
+      const sub = where + (c.mk ? `${esc(normCode(h.cat, h.code))} · ${esc(num(h.qty).toLocaleString('ko-KR', {maximumFractionDigits:8}))}${c.unit}${has(h.avg) ? ' · 평단 ' + esc(avgTxt(h)) : ''}${qk === 'b' ? ' · 채권형' : qk === 'm' ? ' · 혼합형' : ''}`
+        : h.cat === 'fund' ? esc(FTYPES[h.ft || 's']) + ' 펀드'
+        : h.cat === 'bond' && num(h.rate) ? `연 ${esc(num(h.rate))}%${h.bd ? ' · ' + esc(h.bd.replace(/-/g, '.')) + ' 매수' : ''}${h.md ? ' · ' + esc(h.md.replace(/-/g, '.')) + ' 만기' : ''}`
+        : '금액 직접 입력');
+      const price = h.cat === 'bond' && !has(h.cur) && bondAccrued(h) != null ? '<span class="s">이자 자동 계산</span>'
+        : h.cat === 'fund' ? '<span class="s">평가금액 직접 입력</span>'
+        : !c.mk ? '<span class="s">시세 없는 자산</span>'
         : q.src === 'none' ? (pricesLoaded ? '<span class="s">자동 시세 없음</span><button type="button" class="fixp" data-edit>현재가 넣기</button>' : '<span class="s">불러오는 중</span>')
         : `<span class="n">${esc(priceTxt(q))}${q.src === 'manual' ? '<span class="tag">직접</span>' : q.stale ? '<span class="tag">지연</span>' : ''}</span><span class="s ${cls(q.change)}">${q.change != null ? '오늘 ' + esc(pct(q.change)) : ''}</span>`;
       html += `<div class="item" data-id="${esc(h.id)}">
@@ -413,8 +443,8 @@ function renderAccounts() {
   $('accs').innerHTML = st.accounts.map(a => {
     const list = st.items.filter(h => accOf(h) === a), ct = totals(list), ty = AT[a.type];
     const per = CATS.map(c => ({c, v:list.filter(h => h.cat === c.k).reduce((s, h) => s + (valueOf(h) ?? (costOf(h) || 0)), 0)})).filter(x => x.v > 0);
-    const risk = per.filter(x => x.c.risk).reduce((s, x) => s + x.v, 0), rp = ct.val ? risk / ct.val * 100 : 0;
-    const note = (a.type === 'irp' || a.type === 'dc') && rp > 70 ? `<span class="tip warn">주식·코인 ${rp.toFixed(0)}% · 위험자산 한도 70% 초과 (안전자산으로 분류되는 ETF는 반영하지 못함)</span>` : `<span class="tip">${esc(ty.tip)}</span>`;
+    const pen = a.type === 'irp' || a.type === 'dc', rp = ct.val ? riskOf(list, pen) / ct.val * 100 : 0;
+    const note = pen && rp > 70 ? `<span class="tip warn">위험자산 ${rp.toFixed(0)}% · 한도 70% 초과 (채권형·혼합형 ETF와 TDF는 안전자산으로 계산)</span>` : `<span class="tip">${esc(ty.tip)}</span>`;
     const share = t.val ? ct.val / t.val * 100 : 0;
     return `<div class="acc" data-acc="${esc(a.id)}">
       <div class="a1"><span><span class="t">${esc(a.name)}</span>${a.name === ty.n ? '' : `<span class="atag${ty.tax ? ' tax' : ''}">${esc(ty.n)}</span>`}</span>${note}</div>
@@ -472,7 +502,7 @@ function renderMix() {
   $('dleg').innerHTML = CATS.map(c => { const v = (per.find(p => p.c === c) || {v:0}).v, s = t.val ? v / t.val * 100 : 0;
     return `<li style="--c:${c.c}${v ? '' : ';opacity:.45'}"><span class="dot"></span><span>${esc(c.n)} <span class="s">${esc(big(v))}</span></span><span class="p">${s.toFixed(1)}%</span></li>`; }).join('');
 
-  const risk = per.filter(p => p.c.risk).reduce((s, p) => s + p.v, 0), safe = t.val - risk;
+  const risk = Math.min(t.val, riskOf(st.items, false)), safe = t.val - risk;
   const rp = t.val ? risk / t.val * 100 : 0;
   $('split').innerHTML = t.val ? `${rp > 0 ? `<span style="flex:${risk};background:#6a3fd1">위험 ${rp.toFixed(0)}%</span>` : ''}${rp < 100 ? `<span style="flex:${safe};background:#3c8d2f">안전 ${(100 - rp).toFixed(0)}%</span>` : ''}` : '<span style="flex:1;background:var(--line)"></span>';
   const items = st.items.map(h => ({h, v:valueOf(h) ?? (costOf(h) || 0)})).sort((a, b) => b.v - a.v);
@@ -489,12 +519,32 @@ function renderMix() {
 }
 
 /* 입력 폼 */
-function fillCodes() { $('codes').innerHTML = Object.entries(P[formCat] || {}).map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)}</option>`).join(''); }
+/* 목록이 1만 개가 넘어 입력한 글자와 맞는 종목만 최대 40개 보여 준다 (코드·이름 일치 → 앞부분 일치 → 포함 순) */
+function fillCodes() {
+  const m = P[formCat] || {}, idx = IDX[formCat] || [], q = normQ($('fCode').value);
+  let keys;
+  if (!q) keys = idx.slice(0, 30).map(x => x[0]);
+  else {
+    const a = [], b = [], c = [];
+    for (const [k, kl, nl] of idx) {
+      if (kl === q || nl === q) a.push(k); else if (kl.startsWith(q) || nl.startsWith(q)) b.push(k); else if (nl.includes(q) || kl.includes(q)) c.push(k);
+      if (a.length + b.length >= 40) break;
+    }
+    keys = a.concat(b, c).slice(0, 40);
+  }
+  const tag = v => v.k === 'b' ? ' · 채권형' : v.k === 'm' ? ' · 혼합형' : '';
+  $('codes').innerHTML = keys.map(k => `<option value="${esc(k)}">${esc(m[k].name + tag(m[k]))}</option>`).join('');
+}
 function setFormCat(k) {
   formCat = k; const c = C[k];
   $('catSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
   ['fCodeL', 'fQtyL', 'fAvgL'].forEach(id => $(id).classList.toggle('hide', !c.mk));
   ['fNameL', 'fCurL', 'fCostL'].forEach(id => $(id).classList.toggle('hide', c.mk));
+  $('fFtL').classList.toggle('hide', k !== 'fund');
+  ['fRateL', 'fDateL', 'fMatL'].forEach(id => $(id).classList.toggle('hide', k !== 'bond'));
+  if (!c.mk) $('fName').placeholder = c.nph;
+  $('fCurLabel').textContent = k === 'fund' ? '지금 평가금액 (원)' : '지금 금액 (원)';
+  $('fCur').placeholder = k === 'bond' ? '비우면 이자 자동 계산' : '비우면 넣은 금액';
   $('fFxL').classList.toggle('hide', k !== 'us');
   $('fAvgLabel').textContent = k === 'us' ? '평균단가 (달러)' : '평균단가 (원)';
   if (k === 'us' && P.usdkrw) $('fFx').placeholder = `비우면 지금 ${P.usdkrw.toLocaleString('ko-KR', {maximumFractionDigits:1})}원`;
@@ -504,7 +554,17 @@ function setFormCat(k) {
 }
 function codeHint() {
   const c = C[formCat];
-  if (!c.mk) { $('fMpL').classList.add('hide'); $('fHint').textContent = '예·적금과 현금은 시세가 없어서 지금 금액을 직접 적어요. 비워 두면 넣은 금액과 같다고 봅니다.'; return; }
+  if (!c.mk) {
+    $('fMpL').classList.add('hide');
+    if (formCat === 'bond') {
+      const acc = bondAccrued({cost:$('fCost').value, rate:$('fRate').value, bd:$('fDate').value, md:$('fMat').value});
+      $('fHint').textContent = '국채·회사채처럼 직접 산 채권이에요. 연 금리와 매수일을 넣으면 오늘까지 이자를 세전·단리로 더해 계산해요. 개인투자용 국채처럼 만기에 복리로 받는 채권은 증권사 앱의 금액을 "지금 금액"에 넣으면 더 정확해요. 채권 ETF는 주식·ETF에서 찾으면 자동 시세가 나와요.'
+        + (acc != null && !has($('fCur').value) ? ` → 지금 약 ${won(acc)}` : '');
+    } else if (formCat === 'fund') {
+      $('fHint').textContent = '펀드는 자동 시세가 없어서 증권사·은행 앱에 나오는 평가금액을 직접 적어요. 펀드 종류는 IRP·DC 위험자산 70% 계산에 쓰여요. 이름이 같은 ETF가 있으면 주식·ETF에서 찾는 게 자동으로 갱신돼서 편해요.';
+    } else $('fHint').textContent = '예·적금과 현금은 시세가 없어서 지금 금액을 직접 적어요. 비워 두면 넣은 금액과 같다고 봅니다.';
+    return;
+  }
   const code = resolveCode(formCat, $('fCode').value), q = P[formCat][code];
   $('fMpL').classList.toggle('hide', !!q || !code);
   let calc = '';
@@ -516,7 +576,7 @@ function codeHint() {
   }
   $('fHint').textContent = !code ? `이름이나 코드 일부를 입력하면 목록이 뜹니다(${c.ph.replace('예: ', '')}). 수량과 평균단가를 넣으면 현재가로 수익률을 계산해요.`
     : (q ? `${q.name} (${code}) · 현재가 ${priceTxt({cur:q.cur, raw:q.price})}`
-    : '자동 시세 목록에 없는 종목이에요. 현재가를 직접 넣으면 계산되고, Claude에게 종목 추가를 부탁하면 자동으로 바뀝니다.') + calc;
+    : '자동 시세 목록에 없는 종목이에요. 상장 종목은 전부 들어 있으니 이름이나 코드를 다시 확인해 주세요. 비상장이거나 해외 다른 나라 종목이면 현재가를 직접 넣으면 계산돼요.') + calc;
 }
 function openForm(title) {
   $('form').classList.add('on'); $('openForm').classList.add('hide');
@@ -525,7 +585,8 @@ function openForm(title) {
 function closeForm() { editId = null; $('form').reset(); $('form').classList.remove('on'); $('openForm').classList.remove('hide'); setFormCat(formCat); }
 $('catSeg').innerHTML = CATS.map(c => `<button type="button" data-k="${c.k}" style="--c:${c.c}" aria-pressed="false"><span class="dot"></span>${esc(c.n)}</button>`).join('');
 $('catSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setFormCat(b.dataset.k); });
-['fCode', 'fQty', 'fAvg', 'fFx', 'fMp'].forEach(id => $(id).addEventListener('input', codeHint));
+$('fCode').addEventListener('input', fillCodes);
+['fCode', 'fQty', 'fAvg', 'fFx', 'fMp', 'fCost', 'fCur', 'fRate', 'fDate', 'fMat'].forEach(id => $(id).addEventListener('input', codeHint));
 $('fCancel').addEventListener('click', closeForm);
 $('openForm').addEventListener('click', () => { editId = null; fillAccSelect(); openForm(); (C[formCat].mk ? $('fCode') : $('fName')).focus(); });
 $('form').addEventListener('submit', e => {
@@ -534,6 +595,9 @@ $('form').addEventListener('submit', e => {
   const h = {id:editId || uid(), cat:formCat, code:c.mk ? resolveCode(formCat, $('fCode').value) : '', name:c.mk ? '' : $('fName').value.trim(),
     qty:c.mk ? String(num($('fQty').value)) : '', avg:c.mk ? String(num($('fAvg').value)) : '', fx:formCat === 'us' && num($('fFx').value) ? String(num($('fFx').value)) : '',
     cost:c.mk ? '' : String(num($('fCost').value)), cur:!c.mk && has($('fCur').value) ? String(num($('fCur').value)) : '', mp:c.mk && has($('fMp').value) ? String(num($('fMp').value)) : ''};
+  if (formCat === 'fund') h.ft = $('fFt').value;
+  if (formCat === 'bond') { h.rate = has($('fRate').value) ? String(num($('fRate').value)) : ''; h.bd = $('fDate').value; h.md = $('fMat').value; }
+  if (formCat === 'bond' && num(h.rate) && !h.bd && !has(h.cur)) { $('fHint').textContent = '이자를 계산하려면 매수일도 넣어 주세요.'; $('fDate').focus(); return; }
   if (c.mk && !h.code) { $('fHint').textContent = '종목코드나 티커를 넣어 주세요.'; $('fCode').focus(); return; }
   if (c.mk && !num(h.qty)) { $('fHint').textContent = '수량을 넣어 주세요.'; $('fQty').focus(); return; }
   if (c.mk && !num(h.avg)) { $('fHint').textContent = '평균단가를 넣어 주세요.'; $('fAvg').focus(); return; }
@@ -552,6 +616,7 @@ $('rows').addEventListener('click', e => {
     editId = h.id; setFormCat(h.cat); fillAccSelect(); $('fAcc').value = accOf(h).id; accSelChanged();
     $('fCode').value = h.code || ''; $('fName').value = h.name || ''; $('fQty').value = h.qty || ''; $('fCost').value = h.cost || ''; $('fFx').value = h.fx || '';
     $('fAvg').value = has(h.avg) ? h.avg : (C[h.cat].mk && num(h.qty) && num(h.cost) ? String(+(num(h.cost) / num(h.qty) / (h.cat === 'us' ? (P.usdkrw || 1) : 1)).toFixed(4)) : ''); $('fCur').value = h.cur || ''; $('fMp').value = h.mp || '';
+    $('fFt').value = h.ft || 's'; $('fRate').value = h.rate || ''; $('fDate').value = h.bd || ''; $('fMat').value = h.md || '';
     codeHint(); openForm(`수정: ${label(h)}`); $('form').scrollIntoView({block:'center', behavior:smooth()});
     if (!$('fMpL').classList.contains('hide')) $('fMp').focus();
   } else if (e.target.closest('[data-del]')) {
@@ -623,7 +688,8 @@ function clean(d) {
   let accounts = Array.isArray(d.accounts) ? d.accounts.filter(a => a && a.id).map(a => ({id:String(a.id), name:String(a.name || '').slice(0, 40) || '계좌', type:AT[a.type] ? a.type : 'etc'})) : [];
   if (!accounts.length) accounts = [{id:uid(), name:'일반 계좌', type:'gen'}];
   const accIds = new Set(accounts.map(a => a.id));
-  const items = Array.isArray(d.items) ? d.items.filter(h => h && C[h.cat]).map(h => ({id:String(h.id || uid()), acc:accIds.has(h.acc) ? h.acc : accounts[0].id, cat:h.cat, code:String(h.code ?? ''), name:String(h.name ?? ''), qty:String(h.qty ?? ''), avg:String(h.avg ?? ''), fx:String(h.fx ?? ''), cost:String(h.cost ?? ''), cur:String(h.cur ?? ''), mp:String(h.mp ?? '')})) : [];
+  const items = Array.isArray(d.items) ? d.items.filter(h => h && C[h.cat]).map(h => ({id:String(h.id || uid()), acc:accIds.has(h.acc) ? h.acc : accounts[0].id, cat:h.cat, code:String(h.code ?? ''), name:String(h.name ?? ''), qty:String(h.qty ?? ''), avg:String(h.avg ?? ''), fx:String(h.fx ?? ''), cost:String(h.cost ?? ''), cur:String(h.cur ?? ''), mp:String(h.mp ?? ''),
+    ...(h.cat === 'fund' ? {ft:FTYPES[h.ft] ? h.ft : 's'} : {}), ...(h.cat === 'bond' ? {rate:String(h.rate ?? ''), bd:String(h.bd ?? ''), md:String(h.md ?? '')} : {})})) : [];
   const p = d.plan && typeof d.plan === 'object' ? d.plan : null;
   const rows = p && Array.isArray(p.rows) ? p.rows.filter(r => r && ['fix', 'var', 'save'].includes(r.g)).map(r => ({id:String(r.id || uid()), g:r.g, name:String(r.name ?? ''), amt:String(r.amt ?? ''), to:C[r.to] ? r.to : (r.g === 'save' ? 'dep' : undefined)})) : PLAN0.map(r => ({id:uid(), amt:'', ...r}));
   return {items, accounts, plan:{salary:p ? String(p.salary ?? '') : '', rows}};

@@ -1,11 +1,12 @@
 """종목 시세를 받아 prices.json 으로 저장한다.
 
-1) 네이버 증권 순위 목록 (자동으로 종목이 늘어남)
-   - 국내주식 거래대금 상위 (코스피·코스닥)   m.stock.naver.com/api/stocks/priceTop/{KOSPI|KOSDAQ}
-   - 국내 ETF 순자산 상위                    stock.naver.com/api/stockSecurity/etfs/v3/domestic
-   - 미국주식 거래대금 상위 (나스닥·뉴욕)     api.stock.naver.com/stock/exchange/{NASDAQ|NYSE}/priceTop
-   - 미국 ETF 거래대금 상위                  api.stock.naver.com/etf/priceTop
-   - 코인 (업비트 원화 마켓)                 stock.naver.com/api/coin/rank/UPBIT
+1) 네이버 증권 전체 목록 (상장 종목 전부, 새로 상장되면 자동으로 들어옴)
+   - 국내 ETF 전체 (채권형·혼합형 구분 포함)   stock.naver.com/api/stockSecurity/etfs/v3/domestic
+   - 국내 상장 전체 (코스피·코스닥, ETN·리츠 포함) m.stock.naver.com/api/stocks/priceTop/{KOSPI|KOSDAQ}
+   - 미국 ETF 전체                             api.stock.naver.com/etf/priceTop
+   - 미국주식 전체 (나스닥·뉴욕·아멕스)        api.stock.naver.com/stock/exchange/{NASDAQ|NYSE|AMEX}/priceTop
+   - 코인 (업비트 원화 마켓)                   stock.naver.com/api/coin/rank/UPBIT
+   ETF 에는 k 표시를 붙인다: "b" 채권형·머니마켓, "m" 혼합형 (IRP·DC 안전자산 계산용)
 2) tickers.json 에 따로 적은 종목 (순위 밖 종목 보충)
    - 국내: 네이버 / 해외: 야후 파이낸스 / 코인: 업비트
 3) 환율: 야후 파이낸스 KRW=X
@@ -13,6 +14,7 @@
 사용법: python fetch_prices.py [저장할 경로]
 """
 import json
+import re
 import sys
 import time
 import urllib.request
@@ -24,8 +26,11 @@ UA = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36",
     "Referer": "https://stock.naver.com/",
 }
-# 목록별로 가져올 종목 수
-LIMITS = {"kospi": 300, "kosdaq": 200, "kr_etf": 300, "nasdaq": 300, "nyse": 300, "us_etf": 300, "coin": 300}
+ALL = 100000  # 목록 끝까지
+# 미국 ETF 는 유형 정보가 없어 영문 이름으로 채권형을 추정한다
+US_BOND = re.compile(r"\b(bond|bd|treasury|treas|t-bill|bills?|municipal|muni|aggregate|fixed income|tips|money market|ultra.?short|floating rate|mortgage|mbs|high yield)\b", re.I)
+# 레버리지·인버스 상품은 채권이 기초자산이어도 안전자산이 아니다
+LEVERED = re.compile(r"(\b[1-9](?:\.\d)?x\b|\bbull\b|\bbear\b|leveraged|inverse|ultrashort|ultrapro|proshares short|\bdaily\b|레버리지|인버스|선물\s*2X|2X|3X)", re.I)
 
 
 def get_json(url):
@@ -41,8 +46,22 @@ def to_num(v):
         return None
 
 
-def entry(name, price, change, cur):
-    return {"name": name, "price": to_num(price), "change": to_num(change), "cur": cur}
+def entry(name, price, change, cur, kind=None):
+    e = {"name": name, "price": to_num(price), "change": to_num(change), "cur": cur}
+    if kind:
+        e["k"] = kind
+    return e
+
+
+def kr_etf_kind(t, name=""):
+    t = t or ""
+    if LEVERED.search(name or ""):
+        return None
+    if "채권형" in t or "머니마켓" in t:
+        return "b"
+    if "혼합형" in t:
+        return "m"
+    return None
 
 
 def paged(fetch_page, limit, size=100):
@@ -74,7 +93,7 @@ def nv_kr_etfs(limit):
     for r in rows:
         krx = r.get("krx") or {}
         if r.get("itemCode") and krx.get("currentPrice") is not None:
-            out[r["itemCode"]] = entry(r.get("itemName"), krx.get("currentPrice"), krx.get("changeRate"), "KRW")
+            out[r["itemCode"]] = entry(r.get("itemName"), krx.get("currentPrice"), krx.get("changeRate"), "KRW", kr_etf_kind(r.get("etfType"), r.get("itemName")))
     return out
 
 
@@ -83,13 +102,16 @@ def nv_us(kind, limit):
         url, key = "https://api.stock.naver.com/etf/priceTop?page={p}&pageSize={s}", "etfs"
     else:
         url, key = "https://api.stock.naver.com/stock/exchange/" + kind + "/priceTop?page={p}&pageSize={s}", "stocks"
+    kind_etf = kind == "etf"
     rows = paged(lambda p, s: get_json(url.format(p=p, s=s)).get(key, []), limit, size=50)
     out = {}
     for r in rows:
         sym = (r.get("symbolCode") or "").upper()
         if sym:
             name = r.get("stockName") or r.get("stockNameEng") or sym
-            out[sym] = entry(name.strip(), r.get("closePrice"), r.get("fluctuationsRatio"), "USD")
+            full = " ".join(filter(None, [r.get("stockNameEng"), r.get("stockName")]))
+            k = "b" if kind_etf and US_BOND.search(full) and not LEVERED.search(full) else None
+            out[sym] = entry(" ".join(name.split()), r.get("closePrice"), r.get("fluctuationsRatio"), "USD", k)
     return out
 
 
@@ -143,13 +165,15 @@ def main():
     except Exception as e:  # noqa: BLE001
         res["errors"].append(f"환율: {e}")
 
-    run("국내주식 코스피", lambda: nv_kr_stocks("KOSPI", LIMITS["kospi"]), "kr")
-    run("국내주식 코스닥", lambda: nv_kr_stocks("KOSDAQ", LIMITS["kosdaq"]), "kr")
-    run("국내 ETF", lambda: nv_kr_etfs(LIMITS["kr_etf"]), "kr")
-    run("미국주식 나스닥", lambda: nv_us("NASDAQ", LIMITS["nasdaq"]), "us")
-    run("미국주식 뉴욕", lambda: nv_us("NYSE", LIMITS["nyse"]), "us")
-    run("미국 ETF", lambda: nv_us("etf", LIMITS["us_etf"]), "us")
-    run("코인 업비트", lambda: nv_coins(LIMITS["coin"]), "coin")
+    # ETF 목록을 먼저 받아 채권형 표시(k)가 남도록 한다
+    run("국내 ETF", lambda: nv_kr_etfs(ALL), "kr")
+    run("국내 코스피", lambda: nv_kr_stocks("KOSPI", ALL), "kr")
+    run("국내 코스닥", lambda: nv_kr_stocks("KOSDAQ", ALL), "kr")
+    run("미국 ETF", lambda: nv_us("etf", ALL), "us")
+    run("미국 나스닥", lambda: nv_us("NASDAQ", ALL), "us")
+    run("미국 뉴욕", lambda: nv_us("NYSE", ALL), "us")
+    run("미국 아멕스", lambda: nv_us("AMEX", ALL), "us")
+    run("코인 업비트", lambda: nv_coins(ALL), "coin")
 
     # tickers.json 보충 (순위 목록에 없는 종목만)
     for code in extra.get("kr", []):
