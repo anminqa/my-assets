@@ -173,7 +173,9 @@ footer p{margin:0 0 8px;max-width:80ch}
       <datalist id="codes"></datalist>
       <label id="fNameL" class="hide">이름<input id="fName" placeholder="예: 청년도약계좌"></label>
       <label id="fQtyL">수량<input id="fQty" class="r" inputmode="decimal" placeholder="0"></label>
-      <label>넣은 금액 (원)<input id="fCost" class="r" inputmode="numeric" placeholder="0"></label>
+      <label id="fAvgL"><span id="fAvgLabel">평균단가 (원)</span><input id="fAvg" class="r" inputmode="decimal" placeholder="0"></label>
+      <label id="fFxL" class="hide">살 때 환율 (선택)<input id="fFx" class="r" inputmode="decimal" placeholder="비우면 지금 환율"></label>
+      <label id="fCostL" class="hide">넣은 금액 (원)<input id="fCost" class="r" inputmode="numeric" placeholder="0"></label>
       <label id="fCurL" class="hide">지금 금액 (원)<input id="fCur" class="r" inputmode="numeric" placeholder="비우면 넣은 금액"></label>
       <label id="fMpL" class="hide"><span id="fMpLabel">현재가 직접 입력</span><input id="fMp" class="r" inputmode="decimal" placeholder="0"></label>
     </div>
@@ -181,7 +183,7 @@ footer p{margin:0 0 8px;max-width:80ch}
     <div class="acts"><button class="btn" type="submit" id="fSubmit">추가</button><button class="btn ghost" type="button" id="fCancel">닫기</button></div>
   </form>
   <div class="list">
-    <div class="colh"><span>종목</span><span class="r">현재가 · 오늘</span><span class="r">평가금액 · 넣은 금액</span><span class="r">수익률 · 수익</span><span></span></div>
+    <div class="colh"><span>종목</span><span class="r">현재가 · 오늘</span><span class="r">평가금액 · 원금</span><span class="r">수익률 · 수익</span><span></span></div>
     <div id="rows"></div>
   </div>
 </div></section>
@@ -245,9 +247,9 @@ const GROUPS = [
 ];
 const LS = 'myAssets.v1';
 const SAMPLE = [
-  {cat:'kr', code:'005930', qty:'20', cost:'3400000'},
-  {cat:'us', code:'VOO', qty:'6', cost:'4200000'},
-  {cat:'coin', code:'BTC', qty:'0.02', cost:'2600000'},
+  {cat:'kr', code:'005930', qty:'20', avg:'170000'},
+  {cat:'us', code:'VOO', qty:'6', avg:'530', fx:'1320'},
+  {cat:'coin', code:'BTC', qty:'0.02', avg:'130000000'},
   {cat:'dep', name:'적금', cost:'6000000', cur:'6150000'},
   {cat:'cash', name:'파킹통장', cost:'2000000', cur:''},
 ];
@@ -282,6 +284,14 @@ function valueOf(h) {
   if (!C[h.cat].mk) return has(h.cur) ? num(h.cur) : num(h.cost);
   const q = quote(h); return q.krw == null ? null : q.krw * num(h.qty);
 }
+/* 매수 금액(원): 주식·코인은 수량 × 평균단가 (미국은 살 때 환율, 없으면 지금 환율), 예·적금·현금은 넣은 금액 */
+function costOf(h) {
+  if (!C[h.cat].mk || !has(h.avg)) return num(h.cost);
+  const base = num(h.avg) * num(h.qty);
+  if (h.cat !== 'us') return base;
+  const fx = num(h.fx) || P.usdkrw; return fx ? base * fx : null;
+}
+const avgTxt = h => h.cat === 'us' ? '$' + num(h.avg).toLocaleString('en-US', {maximumFractionDigits:4}) : num(h.avg).toLocaleString('ko-KR', {maximumFractionDigits:4}) + '원';
 const label = h => C[h.cat].mk ? (quote(h).name || normCode(h.cat, h.code) || '이름 없음') : (h.name || C[h.cat].n);
 const priceTxt = q => q.cur === 'USD' ? '$' + q.raw.toLocaleString('en-US', {maximumFractionDigits:2}) : fmt(q.raw) + '원';
 
@@ -301,20 +311,20 @@ async function loadPrices() {
 /* 요약 */
 function totals(items) {
   let cost = 0, val = 0, missing = 0;
-  for (const h of items) { const v = valueOf(h); cost += num(h.cost); if (v == null) { missing++; val += num(h.cost); } else val += v; }
+  for (const h of items) { const v = valueOf(h), c = costOf(h) || 0; cost += c; if (v == null) { missing++; val += c; } else val += v; }
   return {cost, val, gain:val - cost, rate:cost ? (val - cost) / cost * 100 : null, missing, count:items.length};
 }
 function renderSummary() {
   const t = totals(st.items);
   $('sVal').textContent = won(t.val);
-  $('sCost').textContent = `넣은 금액 ${won(t.cost)}` + (t.missing ? ` · 시세 없는 ${t.missing}개는 넣은 금액으로 계산` : '');
+  $('sCost').textContent = `원금 ${won(t.cost)}` + (t.missing ? ` · 시세 없는 ${t.missing}개는 원금으로 계산` : '');
   $('sRate').textContent = pct(t.rate); $('sRate').className = cls(t.gain);
   $('sGain').textContent = t.gain ? sgn(t.gain) + won(t.gain) : '0원'; $('sGain').className = 'n ' + cls(t.gain);
   $('cats').innerHTML = CATS.map(c => {
     const ct = totals(st.items.filter(h => h.cat === c.k)), share = t.val ? ct.val / t.val * 100 : 0;
     return `<div class="catrow${ct.count ? '' : ' off'}" style="--c:${c.c}">
       <span class="nm"><span class="dot"></span>${esc(c.n)} <span class="s">${share.toFixed(1)}%</span></span>
-      <span class="r c-cost"><span class="s">넣은 금액</span><span class="n" style="font-weight:400">${esc(won(ct.cost))}</span></span>
+      <span class="r c-cost"><span class="s">원금</span><span class="n" style="font-weight:400">${esc(won(ct.cost))}</span></span>
       <span class="r c-val"><span class="s">평가금액</span> <span class="n">${esc(won(ct.val))}</span></span>
       <span class="r c-rate"><span class="n ${cls(ct.gain)}" style="font-size:17px">${ct.cost ? esc(pct(ct.rate)) : '—'}</span><span class="s ${cls(ct.gain)}">${ct.cost ? esc(sgn(ct.gain) + won(ct.gain)) : ''}</span></span></div>`;
   }).join('');
@@ -330,16 +340,16 @@ function renderRows() {
     html += `<div class="grp" style="--c:${c.c}"><span class="nm"><span class="dot"></span>${esc(c.n)} <span class="s">${list.length}개</span></span>
       <span class="sum"><span class="n">${esc(won(ct.val))}</span><span class="n ${cls(ct.gain)}">${esc(pct(ct.rate))}</span></span></div>`;
     for (const h of list) {
-      const q = c.mk ? quote(h) : null, v = valueOf(h), cost = num(h.cost);
-      const g = v == null ? null : v - cost, r = v == null || !cost ? null : g / cost * 100;
-      const sub = c.mk ? `${esc(normCode(h.cat, h.code))} · ${esc(num(h.qty).toLocaleString('ko-KR', {maximumFractionDigits:8}))}${c.unit}` : '금액 직접 입력';
+      const q = c.mk ? quote(h) : null, v = valueOf(h), cost = costOf(h);
+      const g = v == null || cost == null ? null : v - cost, r = g == null || !cost ? null : g / cost * 100;
+      const sub = c.mk ? `${esc(normCode(h.cat, h.code))} · ${esc(num(h.qty).toLocaleString('ko-KR', {maximumFractionDigits:8}))}${c.unit}${has(h.avg) ? ' · 평단 ' + esc(avgTxt(h)) : ''}` : '금액 직접 입력';
       const price = !c.mk ? '<span class="s">시세 없는 자산</span>'
         : q.src === 'none' ? (pricesLoaded ? '<span class="s">자동 시세 없음</span><button type="button" class="fixp" data-edit>현재가 넣기</button>' : '<span class="s">불러오는 중</span>')
         : `<span class="n">${esc(priceTxt(q))}${q.src === 'manual' ? '<span class="tag">직접</span>' : q.stale ? '<span class="tag">지연</span>' : ''}</span><span class="s ${cls(q.change)}">${q.change != null ? '오늘 ' + esc(pct(q.change)) : ''}</span>`;
       html += `<div class="item" data-id="${esc(h.id)}">
         <div class="c1"><span class="t">${esc(label(h))}</span><span class="s">${sub}</span></div>
         <div class="c2 r">${price}</div>
-        <div class="c3 r"><span class="n">${esc(won(v))}</span><span class="s">넣은 ${esc(won(cost))}</span></div>
+        <div class="c3 r"><span class="n">${esc(won(v))}</span><span class="s">${c.mk ? '매수' : '넣은'} ${esc(won(cost))}</span></div>
         <div class="c4 r"><span class="n ${cls(g)}">${esc(pct(r))}</span><span class="s ${cls(g)}">${g == null ? '' : esc(sgn(g) + won(g))}</span></div>
         <div class="acts"><button type="button" class="ic" data-edit>수정</button><button type="button" class="ic" data-del aria-label="${esc(label(h))} 삭제">삭제</button></div></div>`;
     }
@@ -366,7 +376,7 @@ function renderMix() {
   const risk = per.filter(p => p.c.risk).reduce((s, p) => s + p.v, 0), safe = t.val - risk;
   const rp = t.val ? risk / t.val * 100 : 0;
   $('split').innerHTML = t.val ? `${rp > 0 ? `<span style="flex:${risk};background:#6a3fd1">위험 ${rp.toFixed(0)}%</span>` : ''}${rp < 100 ? `<span style="flex:${safe};background:#3c8d2f">안전 ${(100 - rp).toFixed(0)}%</span>` : ''}` : '<span style="flex:1;background:var(--line)"></span>';
-  const items = st.items.map(h => ({h, v:valueOf(h) ?? num(h.cost)})).sort((a, b) => b.v - a.v);
+  const items = st.items.map(h => ({h, v:valueOf(h) ?? (costOf(h) || 0)})).sort((a, b) => b.v - a.v);
   const one = items[0];
   const msg = !t.val ? '자산을 넣으면 비중을 분석해 드려요.'
     : `<b>${esc(top.c.n)}</b>에 ${(top.v / t.val * 100).toFixed(1)}%가 몰려 있고, 한 종목으로는 <b>${esc(label(one.h))}</b>가 ${(one.v / t.val * 100).toFixed(1)}%로 가장 큽니다. ` +
@@ -384,8 +394,11 @@ function fillCodes() { $('codes').innerHTML = Object.entries(P[formCat] || {}).m
 function setFormCat(k) {
   formCat = k; const c = C[k];
   $('catSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
-  ['fCodeL', 'fQtyL'].forEach(id => $(id).classList.toggle('hide', !c.mk));
-  ['fNameL', 'fCurL'].forEach(id => $(id).classList.toggle('hide', c.mk));
+  ['fCodeL', 'fQtyL', 'fAvgL'].forEach(id => $(id).classList.toggle('hide', !c.mk));
+  ['fNameL', 'fCurL', 'fCostL'].forEach(id => $(id).classList.toggle('hide', c.mk));
+  $('fFxL').classList.toggle('hide', k !== 'us');
+  $('fAvgLabel').textContent = k === 'us' ? '평균단가 (달러)' : '평균단가 (원)';
+  if (k === 'us' && P.usdkrw) $('fFx').placeholder = `비우면 지금 ${P.usdkrw.toLocaleString('ko-KR', {maximumFractionDigits:1})}원`;
   if (c.mk) $('fCode').placeholder = c.ph;
   $('fMpLabel').textContent = k === 'us' ? '현재가 직접 입력 (달러)' : '현재가 직접 입력 (원)';
   fillCodes(); codeHint();
@@ -395,9 +408,16 @@ function codeHint() {
   if (!c.mk) { $('fMpL').classList.add('hide'); $('fHint').textContent = '예·적금과 현금은 시세가 없어서 지금 금액을 직접 적어요. 비워 두면 넣은 금액과 같다고 봅니다.'; return; }
   const code = resolveCode(formCat, $('fCode').value), q = P[formCat][code];
   $('fMpL').classList.toggle('hide', !!q || !code);
-  $('fHint').textContent = !code ? `이름이나 코드 일부를 입력하면 목록이 뜹니다(${c.ph.replace('예: ', '')}). 넣은 금액은 실제로 쓴 원화 금액이에요${formCat === 'us' ? '(환율 변동까지 수익률에 반영)' : ''}.`
-    : q ? `${q.name} (${code}) · 현재가 ${priceTxt({cur:q.cur, raw:q.price})}`
-    : '자동 시세 목록에 없는 종목이에요. 현재가를 직접 넣으면 계산되고, Claude에게 종목 추가를 부탁하면 자동으로 바뀝니다.';
+  let calc = '';
+  const qty = num($('fQty').value), avg = num($('fAvg').value), now = q ? q.price : num($('fMp').value);
+  if (qty && avg) {
+    const fx = formCat === 'us' ? (num($('fFx').value) || P.usdkrw) : 1, buy = qty * avg * (fx || 0);
+    calc = ` → 매수 ${won(buy)}`;
+    if (now) { const val = qty * now * (formCat === 'us' ? (P.usdkrw || 0) : 1); calc += ` · 지금 ${won(val)} (${pct(buy ? (val - buy) / buy * 100 : null)})`; }
+  }
+  $('fHint').textContent = !code ? `이름이나 코드 일부를 입력하면 목록이 뜹니다(${c.ph.replace('예: ', '')}). 수량과 평균단가를 넣으면 현재가로 수익률을 계산해요.`
+    : (q ? `${q.name} (${code}) · 현재가 ${priceTxt({cur:q.cur, raw:q.price})}`
+    : '자동 시세 목록에 없는 종목이에요. 현재가를 직접 넣으면 계산되고, Claude에게 종목 추가를 부탁하면 자동으로 바뀝니다.') + calc;
 }
 function openForm(title) {
   $('form').classList.add('on'); $('openForm').classList.add('hide');
@@ -406,17 +426,19 @@ function openForm(title) {
 function closeForm() { editId = null; $('form').reset(); $('form').classList.remove('on'); $('openForm').classList.remove('hide'); setFormCat(formCat); }
 $('catSeg').innerHTML = CATS.map(c => `<button type="button" data-k="${c.k}" style="--c:${c.c}" aria-pressed="false"><span class="dot"></span>${esc(c.n)}</button>`).join('');
 $('catSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setFormCat(b.dataset.k); });
-$('fCode').addEventListener('input', codeHint);
+['fCode', 'fQty', 'fAvg', 'fFx', 'fMp'].forEach(id => $(id).addEventListener('input', codeHint));
 $('fCancel').addEventListener('click', closeForm);
 $('openForm').addEventListener('click', () => { editId = null; openForm(); (C[formCat].mk ? $('fCode') : $('fName')).focus(); });
 $('form').addEventListener('submit', e => {
   e.preventDefault();
   const c = C[formCat];
   const h = {id:editId || uid(), cat:formCat, code:c.mk ? resolveCode(formCat, $('fCode').value) : '', name:c.mk ? '' : $('fName').value.trim(),
-    qty:c.mk ? String(num($('fQty').value)) : '', cost:String(num($('fCost').value)), cur:!c.mk && has($('fCur').value) ? String(num($('fCur').value)) : '', mp:c.mk && has($('fMp').value) ? String(num($('fMp').value)) : ''};
+    qty:c.mk ? String(num($('fQty').value)) : '', avg:c.mk ? String(num($('fAvg').value)) : '', fx:formCat === 'us' && num($('fFx').value) ? String(num($('fFx').value)) : '',
+    cost:c.mk ? '' : String(num($('fCost').value)), cur:!c.mk && has($('fCur').value) ? String(num($('fCur').value)) : '', mp:c.mk && has($('fMp').value) ? String(num($('fMp').value)) : ''};
   if (c.mk && !h.code) { $('fHint').textContent = '종목코드나 티커를 넣어 주세요.'; $('fCode').focus(); return; }
   if (c.mk && !num(h.qty)) { $('fHint').textContent = '수량을 넣어 주세요.'; $('fQty').focus(); return; }
-  if (!num(h.cost)) { $('fHint').textContent = '넣은 금액을 적어 주세요.'; $('fCost').focus(); return; }
+  if (c.mk && !num(h.avg)) { $('fHint').textContent = '평균단가를 넣어 주세요.'; $('fAvg').focus(); return; }
+  if (!c.mk && !num(h.cost)) { $('fHint').textContent = '넣은 금액을 적어 주세요.'; $('fCost').focus(); return; }
   const i = st.items.findIndex(x => x.id === h.id);
   if (i >= 0) st.items[i] = h; else st.items.push(h);
   const keep = formCat; closeForm(); setFormCat(keep); save(); renderAssets();
@@ -427,7 +449,8 @@ $('rows').addEventListener('click', e => {
   const h = st.items[i];
   if (e.target.closest('[data-edit]')) {
     editId = h.id; setFormCat(h.cat);
-    $('fCode').value = h.code || ''; $('fName').value = h.name || ''; $('fQty').value = h.qty || ''; $('fCost').value = h.cost || ''; $('fCur').value = h.cur || ''; $('fMp').value = h.mp || '';
+    $('fCode').value = h.code || ''; $('fName').value = h.name || ''; $('fQty').value = h.qty || ''; $('fCost').value = h.cost || ''; $('fFx').value = h.fx || '';
+    $('fAvg').value = has(h.avg) ? h.avg : (C[h.cat].mk && num(h.qty) && num(h.cost) ? String(+(num(h.cost) / num(h.qty) / (h.cat === 'us' ? (P.usdkrw || 1) : 1)).toFixed(4)) : ''); $('fCur').value = h.cur || ''; $('fMp').value = h.mp || '';
     codeHint(); openForm(`수정: ${label(h)}`); $('form').scrollIntoView({block:'center', behavior:smooth()});
     if (!$('fMpL').classList.contains('hide')) $('fMp').focus();
   } else if (e.target.closest('[data-del]')) {
@@ -496,7 +519,7 @@ function save() {
   try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) {}
 }
 function clean(d) {
-  const items = Array.isArray(d.items) ? d.items.filter(h => h && C[h.cat]).map(h => ({id:String(h.id || uid()), cat:h.cat, code:String(h.code ?? ''), name:String(h.name ?? ''), qty:String(h.qty ?? ''), cost:String(h.cost ?? ''), cur:String(h.cur ?? ''), mp:String(h.mp ?? '')})) : [];
+  const items = Array.isArray(d.items) ? d.items.filter(h => h && C[h.cat]).map(h => ({id:String(h.id || uid()), cat:h.cat, code:String(h.code ?? ''), name:String(h.name ?? ''), qty:String(h.qty ?? ''), avg:String(h.avg ?? ''), fx:String(h.fx ?? ''), cost:String(h.cost ?? ''), cur:String(h.cur ?? ''), mp:String(h.mp ?? '')})) : [];
   const p = d.plan && typeof d.plan === 'object' ? d.plan : null;
   const rows = p && Array.isArray(p.rows) ? p.rows.filter(r => r && ['fix', 'var', 'save'].includes(r.g)).map(r => ({id:String(r.id || uid()), g:r.g, name:String(r.name ?? ''), amt:String(r.amt ?? ''), to:C[r.to] ? r.to : (r.g === 'save' ? 'dep' : undefined)})) : PLAN0.map(r => ({id:uid(), amt:'', ...r}));
   return {items, plan:{salary:p ? String(p.salary ?? '') : '', rows}};
@@ -523,7 +546,7 @@ function renderAll() { renderPlan(); renderAssets(); }
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) {}
 if (saved) st = clean(saved);
-else { st = clean({}); st.items = SAMPLE.map(h => ({id:uid(), code:'', name:'', qty:'', cur:'', mp:'', ...h})); isSample = true; $('banner').classList.add('on'); }
+else { st = clean({}); st.items = SAMPLE.map(h => ({id:uid(), code:'', name:'', qty:'', avg:'', fx:'', cost:'', cur:'', mp:'', ...h})); isSample = true; $('banner').classList.add('on'); }
 setFormCat('kr'); renderAll(); loadPrices();
 setInterval(loadPrices, 10 * 60 * 1000);
 }
